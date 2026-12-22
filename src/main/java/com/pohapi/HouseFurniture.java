@@ -179,7 +179,6 @@ enum HouseFurniture
 	DESECRATED_PET_HOUSE(Type.PET_HOUSE, ObjectID.POH_MENAGERIE_PETHOUSE_5),
 	NATURE_PET_HOUSE(Type.PET_HOUSE, ObjectID.POH_MENAGERIE_PETHOUSE_6);
 
-
 	/**
 	 * What a piece of furniture is, and where it goes in the API payload.
 	 */
