@@ -4,8 +4,10 @@ import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
 import net.runelite.api.GameState;
+import net.runelite.api.events.CommandExecuted;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.PluginMessage;
@@ -28,6 +30,9 @@ public class ApiConsumerTestPlugin extends Plugin
 	@Inject
 	private EventBus eventBus;
 
+	@Inject
+	private ConfigManager configManager;
+
 	private int ticks;
 
 	@Subscribe
@@ -45,6 +50,17 @@ public class ApiConsumerTestPlugin extends Plugin
 		if (++ticks == 5)
 		{
 			request();
+		}
+	}
+
+	/** Type ::pohreset in game to forget the saved house, to test the first visit again. */
+	@Subscribe
+	public void onCommandExecuted(CommandExecuted event)
+	{
+		if ("pohreset".equalsIgnoreCase(event.getCommand()))
+		{
+			configManager.unsetRSProfileConfiguration(PohApiConfig.GROUP, "house");
+			log.debug("[consumer] saved house cleared");
 		}
 	}
 

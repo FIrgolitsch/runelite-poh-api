@@ -7,6 +7,7 @@ import java.util.Map;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.client.events.PluginMessage;
 import org.junit.Test;
@@ -135,5 +136,20 @@ public class HouseMessagesTest
 	{
 		PluginMessage reply = HouseMessages.reply(new PluginMessage("poh-api", "get-all"), HOUSE);
 		((Map<?, ?>) reply.getData().get("teleports")).clear();
+	}
+
+	@Test
+	public void knowsWhenAVisitIsNeeded()
+	{
+		assertFalse(new HouseData().isFullyScanned());
+
+		HouseData house = house();
+		assertTrue(house.isFullyScanned());
+		house.getCategories().get("skilling").remove("larder");
+		assertFalse(house.isFullyScanned());
+
+		house = house();
+		house.getCategories().remove("storage");
+		assertFalse(house.isFullyScanned());
 	}
 }

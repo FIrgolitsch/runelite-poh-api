@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.TileObject;
@@ -18,6 +19,10 @@ import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.chat.ChatColorType;
+import net.runelite.client.chat.ChatMessageBuilder;
+import net.runelite.client.chat.ChatMessageManager;
+import net.runelite.client.chat.QueuedMessage;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
@@ -33,8 +38,17 @@ import net.runelite.client.plugins.PluginDescriptor;
 )
 public class PohApiPlugin extends Plugin
 {
+	/** Leaves time to scan the house first, for players who log in inside it. */
+	private static final int REMINDER_TICKS = 10;
+
 	@Inject
 	private Client client;
+
+	@Inject
+	private ChatMessageManager chatMessageManager;
+
+	@Inject
+	private PohApiConfig config;
 
 	@Inject
 	private EventBus eventBus;
@@ -44,12 +58,14 @@ public class PohApiPlugin extends Plugin
 
 	private final HouseScanner scanner = new HouseScanner();
 	private boolean checkLocation;
+	private int ticksSinceLogin;
 
 	@Override
 	protected void startUp()
 	{
 		scanner.reset();
 		checkLocation = true;
+		ticksSinceLogin = 0;
 	}
 
 	@Override
@@ -70,6 +86,10 @@ public class PohApiPlugin extends Plugin
 		{
 			scanner.reset();
 			checkLocation = true;
+			if (state == GameState.LOGIN_SCREEN)
+			{
+				ticksSinceLogin = 0;
+			}
 		}
 	}
 
@@ -124,6 +144,11 @@ public class PohApiPlugin extends Plugin
 		{
 			updateHouse(scanned);
 		}
+
+		if (ticksSinceLogin < REMINDER_TICKS && ++ticksSinceLogin == REMINDER_TICKS)
+		{
+			remindToVisit();
+		}
 	}
 
 	@Subscribe
@@ -154,6 +179,23 @@ public class PohApiPlugin extends Plugin
 		{
 			scanner.objectRemoved(object.getId(), client.getTickCount());
 		}
+	}
+
+	private void remindToVisit()
+	{
+		// The location is 0 for players without a house
+		if (!config.visitReminder() || client.getVarbitValue(VarbitID.POH_HOUSE_LOCATION) == 0
+			|| store.load().isFullyScanned())
+		{
+			return;
+		}
+		chatMessageManager.queue(QueuedMessage.builder()
+			.type(ChatMessageType.CONSOLE)
+			.runeLiteFormattedMessage(new ChatMessageBuilder()
+				.append(ChatColorType.HIGHLIGHT)
+				.append("POH API: visit your house once so other plugins can use its layout.")
+				.build())
+			.build());
 	}
 
 	private void updateLocation()
