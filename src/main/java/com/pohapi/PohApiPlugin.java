@@ -58,6 +58,7 @@ public class PohApiPlugin extends Plugin
 
 	private final HouseScanner scanner = new HouseScanner();
 	private boolean checkLocation;
+	private boolean checkNexus;
 	private int ticksSinceLogin;
 
 	@Override
@@ -65,6 +66,7 @@ public class PohApiPlugin extends Plugin
 	{
 		scanner.reset();
 		checkLocation = true;
+		checkNexus = true;
 		ticksSinceLogin = 0;
 	}
 
@@ -86,6 +88,7 @@ public class PohApiPlugin extends Plugin
 		{
 			scanner.reset();
 			checkLocation = true;
+			checkNexus = true;
 			if (state == GameState.LOGIN_SCREEN)
 			{
 				ticksSinceLogin = 0;
@@ -103,6 +106,10 @@ public class PohApiPlugin extends Plugin
 		else if (event.getVarbitId() == VarbitID.POH_HOUSE_LOCATION)
 		{
 			checkLocation = true;
+		}
+		else if (PortalNexus.isSlot(event.getVarbitId()))
+		{
+			checkNexus = true;
 		}
 	}
 
@@ -143,6 +150,12 @@ public class PohApiPlugin extends Plugin
 		if (scanned != null)
 		{
 			updateHouse(scanned);
+		}
+
+		if (checkNexus)
+		{
+			checkNexus = false;
+			updateNexus();
 		}
 
 		if (ticksSinceLogin < REMINDER_TICKS && ++ticksSinceLogin == REMINDER_TICKS)
@@ -219,6 +232,7 @@ public class PohApiPlugin extends Plugin
 	private void updateHouse(Map<String, Map<String, Object>> scanned)
 	{
 		log.debug("Scanned own house: {}", scanned);
+		putNexusDestinations(scanned.get(HouseCategory.TELEPORTS.getKey()));
 		HouseData house = store.load();
 		List<String> changed = new ArrayList<>();
 		scanned.forEach((category, values) ->
@@ -232,6 +246,30 @@ public class PohApiPlugin extends Plugin
 		{
 			publish(house, changed);
 		}
+	}
+
+	private void updateNexus()
+	{
+		// In case the slots hold the owner's destinations there
+		if (scanner.isInOtherHouse())
+		{
+			return;
+		}
+		HouseData house = store.load();
+		Map<String, Object> teleports = house.getCategories().get(HouseCategory.TELEPORTS.getKey());
+		if (teleports != null && putNexusDestinations(teleports))
+		{
+			publish(house, Collections.singletonList(HouseCategory.TELEPORTS.getKey()));
+		}
+	}
+
+	private boolean putNexusDestinations(Map<String, Object> teleports)
+	{
+		// The slots may keep their values after the nexus is removed
+		boolean built = !"NONE".equals(teleports.get(HouseFurniture.Type.PORTAL_NEXUS.getKey()));
+		List<String> destinations = built
+			? PortalNexus.destinations(client::getVarbitValue) : Collections.emptyList();
+		return !destinations.equals(teleports.put("portalNexusDestinations", destinations));
 	}
 
 	private void publish(HouseData house, List<String> changedCategories)

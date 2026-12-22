@@ -69,6 +69,11 @@ class HouseScanner
 		lastChangeTick = tick;
 	}
 
+	boolean isInOtherHouse()
+	{
+		return !ownHouse && has(ObjectID.POH_EXIT_PORTAL);
+	}
+
 	/**
 	 * Returns what is built by category key, once after the player's own house has loaded or changed, otherwise null.
 	 */

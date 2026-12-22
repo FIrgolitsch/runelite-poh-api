@@ -9,7 +9,7 @@ There is nothing to set up: install it and visit your own house once.
 - Only saves your own house, never one you visit.
 - Read-only, and sends nothing over the network.
 
-The destinations in a Portal Nexus, combat dummies and mounted skill capes are not detected yet.
+Combat dummies and mounted skill capes are not detected yet.
 
 **Plugin authors:** see [API.md](API.md).
 

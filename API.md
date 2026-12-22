@@ -41,18 +41,19 @@ Data is kept per account, so send a new request after the player switches accoun
 
 | Key | Type | Value |
 |---|---|---|
-| `portals` | `List<String>` | Portal chamber destinations, listed below |
+| `portals` | `List<String>` | Portal chamber destinations, listed below. Does not include the nexus |
 | `portalNexus` | `String` | `NONE`, `MARBLE_PORTAL_NEXUS`, `GILDED_PORTAL_NEXUS` or `CRYSTALLINE_PORTAL_NEXUS` |
+| `portalNexusDestinations` | `List<String>` | Destinations stored in the Portal Nexus, listed below. Empty if there is no nexus |
 | `jewelleryBox` | `String` | `NONE`, `BASIC_JEWELLERY_BOX`, `FANCY_JEWELLERY_BOX` or `ORNATE_JEWELLERY_BOX` |
 | `mountedItems` | `List<String>` | Any of `AMULET_OF_GLORY`, `DIGSITE_PENDANT`, `XERICS_TALISMAN`, `MYTHICAL_CAPE` |
 | `spiritTree` | `Boolean` | Also true for the combined spirit tree and fairy ring |
 | `fairyRing` | `Boolean` | Also true for the combined spirit tree and fairy ring |
 | `obelisk` | `Boolean` | Wilderness obelisk |
 
-Portal destinations:
+Destinations of portals and the Portal Nexus:
 `VARROCK`, `LUMBRIDGE`, `FALADOR`, `CAMELOT`, `ARDOUGNE`, `YANILLE`, `KHARYRLL`, `LUNAR_ISLE`, `SENNTISTEN`, `ANNAKARL`, `WATERBIRTH_ISLAND`, `FISHING_GUILD`, `MARIM`, `KOUREND`, `CIVITAS_ILLA_FORTIS`, `TROLL_STRONGHOLD`, `CATHERBY`, `GHORROCK`, `CARRALLANGER`, `WEISS`, `ARCEUUS_LIBRARY`, `DRAYNOR_MANOR`, `BATTLEFRONT`, `MIND_ALTAR`, `SALVE_GRAVEYARD`, `FENKENSTRAINS_CASTLE`, `WEST_ARDOUGNE`, `HARMONY_ISLAND`, `CEMETERY`, `BARROWS`, `APE_ATOLL_DUNGEON`, `TROLLHEIM`, `PADDEWWA`, `LASSAR`, `DAREEYAK`, `OURANIA`, `BARBARIAN_OUTPOST`, `PORT_KHAZARD`, `ICE_PLATEAU`, `RESPAWN`, `BOAT`.
 
-Some portals have a second destination, chosen in game. They are always reported by the main name:
+Some destinations have a second destination, chosen in game. They are always reported by the main name:
 `VARROCK` (also Grand Exchange), `CAMELOT` (also Seers' Village) and `YANILLE` (also Watchtower).
 
 In the tables below, a `String` is `NONE` if nothing is built, and otherwise the best one built.
@@ -101,8 +102,8 @@ A `List` contains everything built, and may be empty.
 New keys and names may be added without a version change. Ignore names you do not know, and expect a new key
 to be missing until the player next visits their house.
 
-**Not detected yet:** the destinations stored in a Portal Nexus, combat dummies, and mounted skill capes.
-A missing portal does not mean the player cannot reach that destination from their house.
+**Not detected yet:** combat dummies and mounted skill capes.
+A missing destination does not mean the player cannot reach that destination from their house.
 
 ## Example
 
