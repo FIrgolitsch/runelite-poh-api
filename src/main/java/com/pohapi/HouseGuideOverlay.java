@@ -5,7 +5,6 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
-import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.image.BufferedImage;
@@ -14,10 +13,12 @@ import net.runelite.api.Client;
 import net.runelite.api.DecorativeObject;
 import net.runelite.api.GameObject;
 import net.runelite.api.Perspective;
+import net.runelite.api.Point;
 import net.runelite.api.TileObject;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.gameval.SpriteID;
 import net.runelite.client.game.SpriteManager;
+import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -25,7 +26,7 @@ import net.runelite.client.ui.overlay.OverlayUtil;
 import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 
 /**
- * Draws the arrow, outline and path chosen by {@link HouseGuide}.
+ * Draws the label, arrow, outline and path chosen by {@link HouseGuide}.
  */
 class HouseGuideOverlay extends Overlay
 {
@@ -34,7 +35,7 @@ class HouseGuideOverlay extends Overlay
 	private static final int OUTLINE_FEATHER = 2;
 	/** Client cycles, of 20 ms, that the arrow is visible and then hidden. */
 	private static final int FLASH_CYCLES = 10;
-	private static final int ARROW_GAP = 4;
+	private static final int GAP = 4;
 
 	private final Client client;
 	private final HouseGuide guide;
@@ -75,28 +76,41 @@ class HouseGuideOverlay extends Overlay
 		{
 			outlineRenderer.drawOutline(guide.getOutlineObject(), OUTLINE_WIDTH, config.outlineColor(), OUTLINE_FEATHER);
 		}
-		if (guide.getArrowObject() != null)
+		if (guide.getArrowObject() != null || guide.getLabel() != null)
 		{
-			drawArrow(graphics, guide.getArrowObject());
+			drawAbove(graphics, guide.getLabelObject());
 		}
 		return null;
 	}
 
-	private void drawArrow(Graphics2D graphics, TileObject object)
+	/** Draws the label, and the arrow below it. */
+	private void drawAbove(Graphics2D graphics, TileObject object)
 	{
-		if (client.getGameCycle() / FLASH_CYCLES % 2 != 0)
-		{
-			return;
-		}
 		// The game's own arrow cannot be raised above tall objects
 		Shape hull = object instanceof GameObject ? ((GameObject) object).getConvexHull()
 			: object instanceof DecorativeObject ? ((DecorativeObject) object).getConvexHull() : null;
-		BufferedImage arrow = spriteManager.getSprite(SpriteID.HEADICONS_HINT, 0);
-		if (hull != null && arrow != null)
+		if (hull == null)
 		{
-			Rectangle bounds = hull.getBounds();
-			graphics.drawImage(arrow, (int) bounds.getCenterX() - arrow.getWidth() / 2,
-				bounds.y - ARROW_GAP - arrow.getHeight(), null);
+			return;
+		}
+		int x = (int) hull.getBounds().getCenterX();
+		int y = hull.getBounds().y - GAP;
+		BufferedImage arrow = guide.getArrowObject() == null ? null : spriteManager.getSprite(SpriteID.HEADICONS_HINT, 0);
+		if (arrow != null)
+		{
+			y -= arrow.getHeight();
+			if (client.getGameCycle() / FLASH_CYCLES % 2 == 0)
+			{
+				graphics.drawImage(arrow, x - arrow.getWidth() / 2, y, null);
+			}
+			y -= GAP;
+		}
+		String label = guide.getLabel();
+		if (label != null)
+		{
+			graphics.setFont(FontManager.getRunescapeBoldFont());
+			int width = graphics.getFontMetrics().stringWidth(label);
+			OverlayUtil.renderTextLocation(graphics, new Point(x - width / 2, y), label, Color.WHITE);
 		}
 	}
 }

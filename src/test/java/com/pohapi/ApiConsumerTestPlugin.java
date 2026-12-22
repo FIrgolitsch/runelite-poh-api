@@ -59,7 +59,7 @@ public class ApiConsumerTestPlugin extends Plugin
 
 	/**
 	 * In-game commands: ::pohreset forgets the saved house, to test the first visit again.
-	 * ::pohmark, ::pohoutline, ::pohpath and ::pohpathonly take NAME [seconds]. ::pohclear ends them.
+	 * ::pohmark, ::pohoutline, ::pohpath and ::pohpathonly take NAME [DESTINATION] [seconds]. ::pohclear ends them.
 	 */
 	@Subscribe
 	public void onCommandExecuted(CommandExecuted event)
@@ -79,9 +79,16 @@ public class ApiConsumerTestPlugin extends Plugin
 			Map<String, Object> data = new HashMap<>();
 			data.put("requestId", "consumer-guide");
 			data.put("target", arguments.length > 0 ? arguments[0].toUpperCase() : "");
-			if (arguments.length > 1)
+			for (int i = 1; i < arguments.length; i++)
 			{
-				data.put("timeoutSeconds", Integer.parseInt(arguments[1]));
+				if (arguments[i].matches("\\d+"))
+				{
+					data.put("timeoutSeconds", Integer.parseInt(arguments[i]));
+				}
+				else
+				{
+					data.put("destination", arguments[i].toUpperCase());
+				}
 			}
 			eventBus.post(new PluginMessage("poh-api", GUIDES.get(event.getCommand().toLowerCase()), data));
 		}

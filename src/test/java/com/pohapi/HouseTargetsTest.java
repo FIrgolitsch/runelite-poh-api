@@ -127,7 +127,7 @@ public class HouseTargetsTest
 	@Test
 	public void guideStatusEchoesTheRequest()
 	{
-		assertEquals("abc", HouseMessages.guideStatus("WEISS", "shown", "abc").getData().get("requestId"));
-		assertFalse(HouseMessages.guideStatus(null, "unknown-target", null).getData().containsKey("target"));
+		assertEquals("abc", HouseMessages.guideStatus("WEISS", null, "shown", "abc").getData().get("requestId"));
+		assertFalse(HouseMessages.guideStatus(null, null, "unknown-target", null).getData().containsKey("target"));
 	}
 }

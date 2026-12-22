@@ -93,6 +93,9 @@ enum HousePortal
 	BOAT(41, ObjectID.POH_PORTAL_TEAK_BOAT, ObjectID.POH_PORTAL_MAG_BOAT,
 		ObjectID.POH_PORTAL_MARBLE_BOAT, ObjectID.POH_PORTAL_LEAGUE_5_BOAT);
 
+	/** Between a destination and its alternative in game enum 1377. */
+	static final int ALTERNATIVE_OFFSET = 150;
+
 	private static final Map<Integer, HousePortal> BY_OBJECT_ID = new HashMap<>();
 	private static final Map<Integer, HousePortal> BY_NEXUS_VALUE = new HashMap<>();
 
@@ -120,6 +123,56 @@ enum HousePortal
 	static HousePortal fromObjectId(int objectId)
 	{
 		return BY_OBJECT_ID.get(objectId);
+	}
+
+	/** Second destination of the same teleport, or null. */
+	private String alternative()
+	{
+		switch (this)
+		{
+			case VARROCK:
+				return "GRAND_EXCHANGE";
+			case CAMELOT:
+				return "SEERS_VILLAGE";
+			case YANILLE:
+				return "YANILLE";
+			case BOAT:
+				return "LAST_BOAT";
+			default:
+				return null;
+		}
+	}
+
+	int getNexusValue()
+	{
+		return nexusValue;
+	}
+
+	boolean hasAlternative()
+	{
+		return alternative() != null;
+	}
+
+	/** Returns the key of a destination in game enum 1377, or -1 if this portal does not go there. */
+	int nexusValue(String destination)
+	{
+		if (destination == null || destination.equals(this == YANILLE ? "WATCHTOWER" : name()))
+		{
+			return nexusValue;
+		}
+		return destination.equals(alternative()) ? nexusValue + ALTERNATIVE_OFFSET : -1;
+	}
+
+	static HousePortal fromName(String name)
+	{
+		for (HousePortal portal : values())
+		{
+			if (portal.name().equals(name))
+			{
+				return portal;
+			}
+		}
+		return null;
 	}
 
 	static HousePortal fromNexusValue(int value)

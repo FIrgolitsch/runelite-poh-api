@@ -17,14 +17,12 @@ final class HouseTargets
 	/** Returns a test for the object IDs of that name, or null if the name does not exist. */
 	static IntPredicate objects(String name)
 	{
-		for (HousePortal portal : HousePortal.values())
+		HousePortal portal = HousePortal.fromName(name);
+		if (portal != null)
 		{
-			if (portal.name().equals(name))
-			{
-				return id -> HousePortal.fromObjectId(id) == portal;
-			}
+			return id -> HousePortal.fromObjectId(id) == portal;
 		}
-		HouseFurniture furniture = furniture(name);
+		HouseFurniture furniture = HouseFurniture.fromName(name);
 		if (furniture != null)
 		{
 			return id -> HouseFurniture.fromObjectId(id) == furniture;
@@ -80,16 +78,8 @@ final class HouseTargets
 	/** Only the best of a type is saved, so a worse one may be built as well. */
 	private static boolean isWorseThan(String name, String best)
 	{
-		HouseFurniture worse = furniture(name);
-		HouseFurniture better = furniture(best);
+		HouseFurniture worse = HouseFurniture.fromName(name);
+		HouseFurniture better = HouseFurniture.fromName(best);
 		return worse != null && better != null && worse.getType() == better.getType() && worse.compareTo(better) < 0;
-	}
-
-	private static HouseFurniture furniture(String name)
-	{
-		return Arrays.stream(HouseFurniture.values())
-			.filter(furniture -> furniture.name().equals(name))
-			.findFirst()
-			.orElse(null);
 	}
 }

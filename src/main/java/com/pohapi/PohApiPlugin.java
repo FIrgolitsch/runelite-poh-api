@@ -23,6 +23,8 @@ import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WallObjectDespawned;
 import net.runelite.api.events.WallObjectSpawned;
+import net.runelite.api.events.WidgetClosed;
+import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.chat.ChatColorType;
@@ -78,6 +80,9 @@ public class PohApiPlugin extends Plugin
 	@Inject
 	private HouseGuideOverlay guideOverlay;
 
+	@Inject
+	private TeleportMenuOverlay menuOverlay;
+
 	private boolean checkLocation;
 	private boolean checkNexus;
 	private int ticksSinceLogin;
@@ -90,17 +95,20 @@ public class PohApiPlugin extends Plugin
 		checkNexus = true;
 		ticksSinceLogin = 0;
 		overlayManager.add(guideOverlay);
+		overlayManager.add(menuOverlay);
 	}
 
 	@Override
 	protected void shutDown()
 	{
 		overlayManager.remove(guideOverlay);
+		overlayManager.remove(menuOverlay);
 		scanner.reset();
 		clientThread.invoke(() ->
 		{
 			guide.stop("cleared");
 			guide.sceneLoading();
+			menuOverlay.findRow();
 		});
 	}
 
@@ -203,6 +211,25 @@ public class PohApiPlugin extends Plugin
 	}
 
 	@Subscribe
+	public void onWidgetLoaded(WidgetLoaded event)
+	{
+		if (TeleportMenu.isMenu(event.getGroupId()))
+		{
+			// The game adds the rows after this event
+			clientThread.invokeLater(menuOverlay::findRow);
+		}
+	}
+
+	@Subscribe
+	public void onWidgetClosed(WidgetClosed event)
+	{
+		if (TeleportMenu.isMenu(event.getGroupId()))
+		{
+			clientThread.invokeLater(menuOverlay::findRow);
+		}
+	}
+
+	@Subscribe
 	public void onGameTick(GameTick event)
 	{
 		if (checkLocation)
@@ -224,6 +251,7 @@ public class PohApiPlugin extends Plugin
 		}
 
 		guide.tick();
+		menuOverlay.findRow();
 
 		if (ticksSinceLogin < REMINDER_TICKS && ++ticksSinceLogin == REMINDER_TICKS)
 		{

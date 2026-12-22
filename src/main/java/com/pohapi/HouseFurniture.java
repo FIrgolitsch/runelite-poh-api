@@ -310,6 +310,18 @@ enum HouseFurniture
 		return BY_OBJECT_ID.get(objectId);
 	}
 
+	static HouseFurniture fromName(Object name)
+	{
+		for (HouseFurniture furniture : values())
+		{
+			if (furniture.name().equals(name))
+			{
+				return furniture;
+			}
+		}
+		return null;
+	}
+
 	/** A combat dummy is an NPC instead of an object while its sandbag or head is attached. */
 	static HouseFurniture fromDummyNpcId(int npcId)
 	{

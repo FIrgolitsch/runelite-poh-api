@@ -50,6 +50,7 @@ The other four take:
 - `target` (required): any name listed under [Data](#data), such as `BARROWS` or `ORNATE_JEWELLERY_BOX`,
   or `SPIRIT_TREE`, `FAIRY_RING` or `OBELISK`. House locations cannot be used.
   For a destination, a portal is used if there is one, and otherwise the Portal Nexus.
+- `destination` (optional): the teleport to use there. See [Teleport destinations](#teleport-destinations).
 - `timeoutSeconds` (optional): how long to show it, up to 3600. The default is 120.
 - `requestId` (optional): echoed back in every status.
 
@@ -57,7 +58,7 @@ You can ask before the player is home: it is then shown when they arrive, if tha
 It also disappears when the player leaves the house or logs out. Only one thing is shown at a time, so a new request
 replaces the previous one, even from another plugin.
 
-The reply is `guide-status`, with `target` and `status`. It is sent again when the status changes:
+The reply is `guide-status`, with `target`, `destination` if you sent one, and `status`. It is sent again when the status changes:
 
 | Status | Meaning |
 |---|---|
@@ -67,12 +68,41 @@ The reply is `guide-status`, with `target` and `status`. It is sent again when t
 | `not-built` | The house does not have it. The request has ended |
 | `cleared` | It was shown or waiting, and has ended |
 | `unknown-target` | The name does not exist |
+| `unknown-destination` | The target does not have that destination |
 | `disabled` | The player turned this off in the settings |
 
 Paths ignore closed doors.
 
 ```java
 eventBus.post(new PluginMessage("poh-api", "path", Map.of("target", "BARROWS", "requestId", "my-plugin")));
+```
+
+### Teleport destinations
+
+With a `destination`, the player also sees which teleport to choose: a text above the object, such as
+`L: Grand Exchange` with the key to press, and an outline around that row once the menu is open.
+Without one, the Portal Nexus still shows this for the main destination.
+
+| `target` | `destination` |
+|---|---|
+| `VARROCK` | `VARROCK`, `GRAND_EXCHANGE` |
+| `CAMELOT` | `CAMELOT`, `SEERS_VILLAGE` |
+| `YANILLE` | `WATCHTOWER`, `YANILLE` |
+| `BOAT` | `BOAT`, `LAST_BOAT` |
+| `JEWELLERY_BOX` (any), or `BASIC_JEWELLERY_BOX` and better | `EMIRS_ARENA`, `CASTLE_WARS`, `FEROX_ENCLAVE`, `FORTIS_COLOSSEUM`, `BURTHORPE`, `BARBARIAN_OUTPOST`, `CORPOREAL_BEAST`, `TEARS_OF_GUTHIX`, `WINTERTODT_CAMP` |
+| `JEWELLERY_BOX` (any), or `FANCY_JEWELLERY_BOX` and better | `WARRIORS_GUILD`, `CHAMPIONS_GUILD`, `MONASTERY`, `RANGING_GUILD`, `FISHING_GUILD`, `MINING_GUILD`, `CRAFTING_GUILD`, `COOKING_GUILD`, `WOODCUTTING_GUILD`, `FARMING_GUILD` |
+| `JEWELLERY_BOX` (any), or `ORNATE_JEWELLERY_BOX` | `MISCELLANIA`, `GRAND_EXCHANGE`, `FALADOR_PARK`, `DONDAKANS_ROCK`, `EDGEVILLE`, `KARAMJA`, `DRAYNOR_VILLAGE`, `AL_KHARID` |
+| `SPIRIT_TREE` | `TREE_GNOME_VILLAGE`, `GNOME_STRONGHOLD`, `BATTLEFIELD_OF_KHAZARD`, `GRAND_EXCHANGE`, `FELDIP_HILLS`, `PRIFDDINAS`, `PORT_SARIM`, `ETCETERIA`, `BRIMHAVEN`, `HOSIDIUS`, `FARMING_GUILD`, `POISON_WASTE`, `LAGUNA_AURORAE` |
+| `FAIRY_RING` | The code in capital letters, such as `CKS` |
+
+So `VARROCK` with `GRAND_EXCHANGE` is the Varrock teleport, `JEWELLERY_BOX` with `GRAND_EXCHANGE` is the ring of
+wealth teleport, and `SPIRIT_TREE` with `GRAND_EXCHANGE` is the spirit tree. For a fairy ring, the text is the code to
+dial, and the outline is around its row in the travel log, if the player has been there. POH API does not check whether the player can use a destination, such as one that needs an
+achievement diary or quest. Your plugin has to check that first.
+
+```java
+eventBus.post(new PluginMessage("poh-api", "path",
+	Map.of("target", "JEWELLERY_BOX", "destination", "GRAND_EXCHANGE", "requestId", "my-plugin")));
 ```
 
 ## Data

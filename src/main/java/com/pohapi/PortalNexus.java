@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.IntUnaryOperator;
 import java.util.stream.Collectors;
+import net.runelite.api.Client;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 
 /**
@@ -12,6 +14,10 @@ import net.runelite.api.gameval.VarbitID;
  */
 final class PortalNexus
 {
+	/** Game table of nexus destinations: slot value to a struct with the name. */
+	private static final int DESTINATIONS_ENUM = 1377;
+	private static final int NAME_PARAM = 660;
+
 	private static final int[] SLOTS = {
 		VarbitID.POH_NEXUS_TELE_1, VarbitID.POH_NEXUS_TELE_2, VarbitID.POH_NEXUS_TELE_3, VarbitID.POH_NEXUS_TELE_4,
 		VarbitID.POH_NEXUS_TELE_5, VarbitID.POH_NEXUS_TELE_6, VarbitID.POH_NEXUS_TELE_7, VarbitID.POH_NEXUS_TELE_8,
@@ -34,6 +40,68 @@ final class PortalNexus
 	static boolean isSlot(int varbitId)
 	{
 		return Arrays.stream(SLOTS).anyMatch(slot -> slot == varbitId);
+	}
+
+	/**
+	 * Returns the key that teleports there in the nexus menu, or null if it has none.
+	 *
+	 * @param value from {@link HousePortal#nexusValue(String)}
+	 */
+	static String key(IntUnaryOperator varbits, IntUnaryOperator varps, int value)
+	{
+		// An alternative is listed below its main destination, but only if the player has unlocked it
+		int row = 1;
+		for (int slot : SLOTS)
+		{
+			HousePortal portal = HousePortal.fromNexusValue(varbits.applyAsInt(slot));
+			if (portal == null)
+			{
+				continue;
+			}
+			if (portal.getNexusValue() == value)
+			{
+				return MenuKeys.forRow(row);
+			}
+			row++;
+			if (portal.hasAlternative() && isAlternativeUnlocked(portal, varbits, varps))
+			{
+				if (portal.getNexusValue() + HousePortal.ALTERNATIVE_OFFSET == value)
+				{
+					return MenuKeys.forRow(row);
+				}
+				row++;
+			}
+		}
+		return null;
+	}
+
+	/** As in the game's client script 2664. */
+	private static boolean isAlternativeUnlocked(HousePortal portal, IntUnaryOperator varbits, IntUnaryOperator varps)
+	{
+		switch (portal)
+		{
+			case VARROCK:
+				return varbits.applyAsInt(VarbitID.VARROCK_MEDIUM_REWARD) == 1
+					|| varbits.applyAsInt(VarbitID.VARROCK_HARD_REWARD) == 1
+					|| varbits.applyAsInt(VarbitID.VARROCK_ELITE_REWARD) == 1;
+			case CAMELOT:
+				return varbits.applyAsInt(VarbitID.KANDARIN_HARD_REWARD) == 1
+					|| varbits.applyAsInt(VarbitID.KANDARIN_ELITE_REWARD) == 1;
+			case YANILLE:
+				return varbits.applyAsInt(VarbitID.ARDOUGNE_HARD_REWARD) == 1
+					|| varbits.applyAsInt(VarbitID.ARDOUGNE_ELITE_REWARD) == 1;
+			case BOAT:
+				return varps.applyAsInt(VarPlayerID.SAILING_INTRO_PRIMARY) >= 50;
+			default:
+				return false;
+		}
+	}
+
+	/** Returns a destination as written in the nexus menu. */
+	static String menuText(Client client, int value)
+	{
+		int struct = client.getEnum(DESTINATIONS_ENUM).getIntValue(value);
+		return client.getStructComposition(struct).getStringValue(NAME_PARAM);
 	}
 
 	static List<String> destinations(IntUnaryOperator varbits)

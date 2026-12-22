@@ -7,7 +7,6 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.IntPredicate;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -67,6 +66,14 @@ class HouseGuide
 	@Getter
 	private NPC outlineNpc;
 
+	/** Object for the overlay to put the label on. */
+	@Getter
+	private TileObject labelObject;
+
+	/** Tells which teleport to choose, or null. */
+	@Getter
+	private String label;
+
 	/** Tiles for the overlay to draw. */
 	@Getter
 	private List<LocalPoint> path = Collections.emptyList();
@@ -74,8 +81,7 @@ class HouseGuide
 	@RequiredArgsConstructor
 	private static class Request
 	{
-		private final String target;
-		private final IntPredicate objects;
+		private final GuideTarget target;
 		private final GuideType type;
 		private final int showTicks;
 		private final Object id;
@@ -99,20 +105,45 @@ class HouseGuide
 			return;
 		}
 
-		Object target = message.getData().get("target");
-		IntPredicate objects = target instanceof String ? HouseTargets.objects((String) target) : null;
-		if (objects == null || !config.showGuides())
+		String name = text(message.getData().get("target"));
+		Object rawDestination = message.getData().get("destination");
+		String destination = text(rawDestination);
+		GuideTarget target = null;
+		String problem = null;
+		if (name == null || !GuideTarget.isKnown(name))
 		{
-			eventBus.post(HouseMessages.guideStatus(target instanceof String ? (String) target : null,
-				objects == null ? "unknown-target" : "disabled", id));
+			problem = "unknown-target";
+		}
+		else if (rawDestination != null && destination == null || (target = GuideTarget.of(name, destination)) == null)
+		{
+			problem = "unknown-destination";
+		}
+		else if (!config.showGuides())
+		{
+			problem = "disabled";
+		}
+		if (problem != null)
+		{
+			eventBus.post(HouseMessages.guideStatus(name, destination, problem, id));
 			return;
 		}
 		stop("cleared");
-		request = new Request((String) target, objects, type, showTicks(message.getData().get("timeoutSeconds")), id);
+		request = new Request(target, type, showTicks(message.getData().get("timeoutSeconds")), id);
 		requestedTick = client.getTickCount();
 		shownTick = NEVER;
 		lastStatus = null;
 		update();
+	}
+
+	private static String text(Object value)
+	{
+		return value instanceof String ? (String) value : null;
+	}
+
+	/** Returns what is shown now, or null. */
+	GuideTarget getShownTarget()
+	{
+		return labelObject == null ? null : request.target;
 	}
 
 	void tick()
@@ -197,8 +228,8 @@ class HouseGuide
 		Request ended = request;
 		// First, because the other plugin may react with a new request
 		request = null;
-		log.debug("Guide to {}: {}", ended.target, status);
-		eventBus.post(HouseMessages.guideStatus(ended.target, status, ended.id));
+		log.debug("Guide to {} {}: {}", ended.target.getName(), ended.target.getDestination(), status);
+		eventBus.post(HouseMessages.guideStatus(ended.target.getName(), ended.target.getDestination(), status, ended.id));
 	}
 
 	private void update()
@@ -236,15 +267,15 @@ class HouseGuide
 	private boolean isRuledOut()
 	{
 		HouseData house = store.load();
-		return house.isFullyScanned() && !HouseTargets.mayBeBuilt(request.target, house);
+		return house.isFullyScanned() && !request.target.mayBeBuilt(house);
 	}
 
 	private List<TileObject> findTargets()
 	{
 		List<TileObject> found = targets.stream()
-			.filter(object -> request.objects.test(object.getId()))
+			.filter(object -> request.target.isObject(object.getId()))
 			.collect(Collectors.toList());
-		if (found.isEmpty() && PortalNexus.destinations(client::getVarbitValue).contains(request.target))
+		if (found.isEmpty() && PortalNexus.destinations(client::getVarbitValue).contains(request.target.getName()))
 		{
 			found = targets.stream()
 				.filter(object -> HouseTargets.isNexus(object.getId()))
@@ -285,6 +316,8 @@ class HouseGuide
 
 		arrowObject = request.type.isArrow() ? nearest : null;
 		outlineObject = request.type.isOutline() ? nearest : null;
+		labelObject = nearest;
+		label = request.target.label(client, nearest.getId());
 		outlineNpc = outlineObject == null ? null : dummyAt(area(nearest));
 		path = tiles == null ? Collections.emptyList() : tiles.stream()
 			.map(tile -> LocalPoint.fromScene(tile.x, tile.y, worldView))
@@ -337,6 +370,8 @@ class HouseGuide
 	{
 		arrowObject = null;
 		outlineObject = null;
+		labelObject = null;
+		label = null;
 		outlineNpc = null;
 		path = Collections.emptyList();
 	}
@@ -346,8 +381,9 @@ class HouseGuide
 		if (!status.equals(lastStatus))
 		{
 			lastStatus = status;
-			log.debug("Guide to {}: {}", request.target, status);
-			eventBus.post(HouseMessages.guideStatus(request.target, status, request.id));
+			log.debug("Guide to {} {}: {}", request.target.getName(), request.target.getDestination(), status);
+			eventBus.post(HouseMessages.guideStatus(request.target.getName(), request.target.getDestination(), status,
+				request.id));
 		}
 	}
 
