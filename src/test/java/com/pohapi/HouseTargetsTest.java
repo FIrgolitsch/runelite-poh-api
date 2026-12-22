@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Stream;
+import net.runelite.api.gameval.NpcID;
 import net.runelite.api.gameval.ObjectID;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -58,6 +59,43 @@ public class HouseTargetsTest
 		assertFalse(HouseTargets.mayBeBuilt("MARBLE_PORTAL_NEXUS", house));
 		assertFalse(HouseTargets.mayBeBuilt("SPIRIT_TREE", house));
 		assertFalse(HouseTargets.mayBeBuilt("BARROWS", house));
+	}
+
+	@Test
+	public void remembersAnAttachedCombatDummy()
+	{
+		HouseScanner scanner = new HouseScanner();
+		scanner.houseKeyChanged(1);
+		scanner.sceneLoading(1);
+		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, 1);
+		scanner.objectAdded(ObjectID.POH_COMBAT_DUMMY, 1);
+		assertEquals("COMBAT_DUMMY", scanner.poll(5).get("utilities").get("combatDummy"));
+
+		// Attach
+		scanner.npcAdded(NpcID.POH_COMBAT_DUMMY_NPC, 10);
+		scanner.objectRemoved(ObjectID.POH_COMBAT_DUMMY, 10);
+		assertEquals("COMBAT_DUMMY", scanner.poll(15).get("utilities").get("combatDummy"));
+
+		// Detach
+		scanner.objectAdded(ObjectID.POH_COMBAT_DUMMY, 20);
+		assertNull(scanner.getAttachedDummy());
+		assertEquals("COMBAT_DUMMY", scanner.poll(25).get("utilities").get("combatDummy"));
+
+		// Remove
+		scanner.objectRemoved(ObjectID.POH_COMBAT_DUMMY, 30);
+		scanner.objectAdded(ObjectID.POH_COMBAT_ROOM_6, 30);
+		assertEquals("NONE", scanner.poll(35).get("utilities").get("combatDummy"));
+
+		// Remove while attached
+		scanner.npcAdded(NpcID.POH_COMBAT_DUMMY_UPGRADED_KQ_NPC, 40);
+		assertEquals("ORNATE_KALPHITE_COMBAT_DUMMY", scanner.poll(45).get("utilities").get("combatDummy"));
+		scanner.objectAdded(ObjectID.POH_COMBAT_ROOM_6, 50);
+		assertEquals("NONE", scanner.poll(55).get("utilities").get("combatDummy"));
+
+		// Leave the house
+		scanner.npcAdded(NpcID.POH_COMBAT_DUMMY_NPC, 60);
+		scanner.sceneLoading(61);
+		assertNull(scanner.getAttachedDummy());
 	}
 
 	@Test

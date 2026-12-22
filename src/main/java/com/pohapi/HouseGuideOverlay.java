@@ -67,7 +67,11 @@ class HouseGuideOverlay extends Overlay
 				OverlayUtil.renderPolygon(graphics, polygon, fill, fill, BORDER);
 			}
 		}
-		if (guide.getOutlineObject() != null)
+		if (guide.getOutlineNpc() != null)
+		{
+			outlineRenderer.drawOutline(guide.getOutlineNpc(), OUTLINE_WIDTH, config.outlineColor(), OUTLINE_FEATHER);
+		}
+		else if (guide.getOutlineObject() != null)
 		{
 			outlineRenderer.drawOutline(guide.getOutlineObject(), OUTLINE_WIDTH, config.outlineColor(), OUTLINE_FEATHER);
 		}

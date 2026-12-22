@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import javax.inject.Singleton;
+import lombok.Getter;
 import net.runelite.api.gameval.ObjectID;
 
 /**
@@ -31,9 +32,14 @@ class HouseScanner
 	private boolean ownHouse;
 	private boolean pending;
 
+	/** The combat dummy that is an NPC now, or null. It stays built when the player walks away and the NPC despawns. */
+	@Getter
+	private HouseFurniture attachedDummy;
+
 	void reset()
 	{
 		objects.clear();
+		attachedDummy = null;
 		keyChangedTick = NEVER;
 		ownHouse = false;
 		pending = false;
@@ -47,14 +53,30 @@ class HouseScanner
 	void sceneLoading(int tick)
 	{
 		objects.clear();
+		attachedDummy = null;
 		ownHouse = keyChangedTick == tick;
 		keyChangedTick = NEVER;
 		pending = ownHouse;
 		lastChangeTick = tick;
 	}
 
+	/** Attaching replaces the object, just after the NPC spawns. */
+	void npcAdded(int npcId, int tick)
+	{
+		HouseFurniture dummy = HouseFurniture.fromDummyNpcId(npcId);
+		if (dummy != null && dummy != attachedDummy)
+		{
+			attachedDummy = dummy;
+			changed(tick);
+		}
+	}
+
 	void objectAdded(int id, int tick)
 	{
+		if (HouseFurniture.isDummyObject(id))
+		{
+			attachedDummy = null;
+		}
 		objects.merge(id, 1, Integer::sum);
 		changed(tick);
 	}
@@ -113,6 +135,11 @@ class HouseScanner
 			{
 				furniture.add(item);
 			}
+		}
+
+		if (attachedDummy != null)
+		{
+			furniture.add(attachedDummy);
 		}
 
 		Map<String, Map<String, Object>> categories = new LinkedHashMap<>();

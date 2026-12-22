@@ -116,8 +116,11 @@ A `List` contains everything built, and may be empty.
 | `chapelAltar` | `String` | `OAK_ALTAR`, `TEAK_ALTAR`, `CLOTH_ALTAR`, `MAHOGANY_ALTAR`, `LIMESTONE_ALTAR`, `MARBLE_ALTAR`, `GILDED_ALTAR` |
 | `altarBurners` | `String` | `WOODEN_TORCHES`, `STEEL_TORCHES`, `STEEL_CANDLESTICKS`, `GOLD_CANDLESTICKS`, `OAK_INCENSE_BURNERS`, `MAHOGANY_INCENSE_BURNERS`, `MARBLE_INCENSE_BURNERS` |
 | `spellbookAltar` | `String` | `ANCIENT_ALTAR`, `LUNAR_ALTAR`, `DARK_ALTAR`, `OCCULT_ALTAR` |
+| `combatDummy` | `String` | `COMBAT_DUMMY`, `UNDEAD_COMBAT_DUMMY`, `ORNATE_COMBAT_DUMMY`, `ORNATE_UNDEAD_COMBAT_DUMMY`, `ORNATE_WILDERNESS_COMBAT_DUMMY`, `ORNATE_KALPHITE_COMBAT_DUMMY`, `ORNATE_KURASK_COMBAT_DUMMY`, `ORNATE_VAMPYRE_COMBAT_DUMMY`, `ORNATE_DRAGON_COMBAT_DUMMY` |
 
 `altarBurners` says what is built, not whether it is lit.
+
+The ornate combat dummies are one piece of furniture, which the player can swap between those kinds.
 
 `skilling` is a map:
 
@@ -151,7 +154,6 @@ A `List` contains everything built, and may be empty.
 New keys and names may be added without a version change. Ignore names you do not know, and expect a new key
 to be missing until the player next visits their house.
 
-**Not detected yet:** combat dummies.
 A missing destination does not mean the player cannot reach that destination from their house.
 
 ## Example

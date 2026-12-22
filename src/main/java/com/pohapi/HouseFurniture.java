@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import net.runelite.api.gameval.NpcID;
 import net.runelite.api.gameval.ObjectID;
 
 /**
@@ -115,6 +116,16 @@ enum HouseFurniture
 	MAHOGANY_INCENSE_BURNERS(Type.ALTAR_BURNERS, ObjectID.POH_TORCH_6, ObjectID.POH_TORCH_6_LIT),
 	MARBLE_INCENSE_BURNERS(Type.ALTAR_BURNERS, ObjectID.POH_TORCH_7, ObjectID.POH_TORCH_7_LIT,
 		ObjectID.POH_TORCH_8, ObjectID.POH_TORCH_8_LIT),
+
+	COMBAT_DUMMY(Type.COMBAT_DUMMY, ObjectID.POH_COMBAT_DUMMY),
+	UNDEAD_COMBAT_DUMMY(Type.COMBAT_DUMMY, ObjectID.POH_COMBAT_DUMMY_UNDEADSLAYER),
+	ORNATE_COMBAT_DUMMY(Type.COMBAT_DUMMY, ObjectID.POH_COMBAT_DUMMY_UPGRADED_1),
+	ORNATE_UNDEAD_COMBAT_DUMMY(Type.COMBAT_DUMMY, ObjectID.POH_COMBAT_DUMMY_UPGRADED_1_UNDEAD),
+	ORNATE_WILDERNESS_COMBAT_DUMMY(Type.COMBAT_DUMMY, ObjectID.POH_COMBAT_DUMMY_UPGRADED_1_ETHER),
+	ORNATE_KALPHITE_COMBAT_DUMMY(Type.COMBAT_DUMMY, ObjectID.POH_COMBAT_DUMMY_UPGRADED_1_KQ),
+	ORNATE_KURASK_COMBAT_DUMMY(Type.COMBAT_DUMMY, ObjectID.POH_COMBAT_DUMMY_UPGRADED_1_KURASK),
+	ORNATE_VAMPYRE_COMBAT_DUMMY(Type.COMBAT_DUMMY, ObjectID.POH_COMBAT_DUMMY_UPGRADED_1_VAMPIRE),
+	ORNATE_DRAGON_COMBAT_DUMMY(Type.COMBAT_DUMMY, ObjectID.POH_COMBAT_DUMMY_UPGRADED_1_VORKATH),
 
 	REPAIR_BENCH(Type.REPAIR_STATION, ObjectID.POH_REPAIR_1),
 	WHETSTONE(Type.REPAIR_STATION, ObjectID.POH_REPAIR_2),
@@ -245,6 +256,7 @@ enum HouseFurniture
 		CHAPEL_ALTAR(HouseCategory.UTILITIES, "chapelAltar", false),
 		ALTAR_BURNERS(HouseCategory.UTILITIES, "altarBurners", false),
 		SPELLBOOK_ALTAR(HouseCategory.UTILITIES, "spellbookAltar", false),
+		COMBAT_DUMMY(HouseCategory.UTILITIES, "combatDummy", false),
 
 		REPAIR_STATION(HouseCategory.SKILLING, "repairStation", false),
 		CRAFTING_TABLE(HouseCategory.SKILLING, "craftingTable", false),
@@ -296,5 +308,40 @@ enum HouseFurniture
 	static HouseFurniture fromObjectId(int objectId)
 	{
 		return BY_OBJECT_ID.get(objectId);
+	}
+
+	/** A combat dummy is an NPC instead of an object while its sandbag or head is attached. */
+	static HouseFurniture fromDummyNpcId(int npcId)
+	{
+		switch (npcId)
+		{
+			case NpcID.POH_COMBAT_DUMMY_NPC:
+				return COMBAT_DUMMY;
+			case NpcID.POH_COMBAT_DUMMY_UNDEADSLAYER_NPC:
+				return UNDEAD_COMBAT_DUMMY;
+			case NpcID.POH_COMBAT_DUMMY_UPGRADED_NPC:
+				return ORNATE_COMBAT_DUMMY;
+			case NpcID.POH_COMBAT_DUMMY_UPGRADED_UNDEADSLAYER_NPC:
+				return ORNATE_UNDEAD_COMBAT_DUMMY;
+			case NpcID.POH_COMBAT_DUMMY_UPGRADED_ETHER_NPC:
+				return ORNATE_WILDERNESS_COMBAT_DUMMY;
+			case NpcID.POH_COMBAT_DUMMY_UPGRADED_KQ_NPC:
+				return ORNATE_KALPHITE_COMBAT_DUMMY;
+			case NpcID.POH_COMBAT_DUMMY_UPGRADED_KURASK_NPC:
+				return ORNATE_KURASK_COMBAT_DUMMY;
+			case NpcID.POH_COMBAT_DUMMY_UPGRADED_VAMPIRE_NPC:
+				return ORNATE_VAMPYRE_COMBAT_DUMMY;
+			case NpcID.POH_COMBAT_DUMMY_UPGRADED_VORKATH_NPC:
+				return ORNATE_DRAGON_COMBAT_DUMMY;
+			default:
+				return null;
+		}
+	}
+
+	/** True for combat dummies, and for the empty space to build one. */
+	static boolean isDummyObject(int objectId)
+	{
+		HouseFurniture furniture = fromObjectId(objectId);
+		return objectId == ObjectID.POH_COMBAT_ROOM_6 || furniture != null && furniture.type == Type.COMBAT_DUMMY;
 	}
 }

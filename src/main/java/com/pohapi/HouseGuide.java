@@ -18,6 +18,7 @@ import net.runelite.api.Client;
 import net.runelite.api.CollisionData;
 import net.runelite.api.Constants;
 import net.runelite.api.GameObject;
+import net.runelite.api.NPC;
 import net.runelite.api.TileObject;
 import net.runelite.api.WallObject;
 import net.runelite.api.WorldView;
@@ -47,6 +48,7 @@ class HouseGuide
 
 	private final Set<TileObject> targets = new HashSet<>();
 	private final Set<WallObject> walls = new HashSet<>();
+	private final Set<NPC> dummies = new HashSet<>();
 
 	private Request request;
 	private int requestedTick;
@@ -60,6 +62,10 @@ class HouseGuide
 	/** Object for the overlay to outline, or null. */
 	@Getter
 	private TileObject outlineObject;
+
+	/** Outlined instead of the object while it is attached and in view, or null. */
+	@Getter
+	private NPC outlineNpc;
 
 	/** Tiles for the overlay to draw. */
 	@Getter
@@ -122,6 +128,24 @@ class HouseGuide
 		hide();
 		targets.clear();
 		walls.clear();
+		dummies.clear();
+	}
+
+	void npcAdded(NPC npc)
+	{
+		if (scanner.isOwnHouse() && HouseFurniture.fromDummyNpcId(npc.getId()) != null)
+		{
+			dummies.add(npc);
+		}
+	}
+
+	void npcRemoved(NPC npc)
+	{
+		dummies.remove(npc);
+		if (npc == outlineNpc)
+		{
+			outlineNpc = null;
+		}
 	}
 
 	void objectAdded(TileObject object)
@@ -134,15 +158,28 @@ class HouseGuide
 		{
 			walls.add((WallObject) object);
 		}
-		else if (HouseTargets.isTarget(object.getId()))
+		else
 		{
-			targets.add(object);
+			if (HouseFurniture.isDummyObject(object.getId()))
+			{
+				// Replaces the one kept while it was attached
+				targets.removeIf(other -> HouseFurniture.isDummyObject(other.getId())
+					&& other.getLocalLocation().equals(object.getLocalLocation()));
+			}
+			if (HouseTargets.isTarget(object.getId()))
+			{
+				targets.add(object);
+			}
 		}
 	}
 
 	void objectRemoved(TileObject object)
 	{
-		targets.remove(object);
+		HouseFurniture attached = scanner.getAttachedDummy();
+		if (attached == null || HouseFurniture.fromObjectId(object.getId()) != attached)
+		{
+			targets.remove(object);
+		}
 		if (object instanceof WallObject)
 		{
 			walls.remove(object);
@@ -175,25 +212,17 @@ class HouseGuide
 			stop("cleared");
 			return;
 		}
-		if (!shown && !scanner.isSettled())
-		{
-			HouseData house = store.load();
-			if (!scanner.isOwnHouse() && house.isFullyScanned() && !HouseTargets.mayBeBuilt(request.target, house))
-			{
-				stop("not-built");
-				return;
-			}
-			report("waiting");
-			return;
-		}
-
-		List<TileObject> found = findTargets();
+		// Shown as soon as it appears, but only missing once the whole house has loaded
+		List<TileObject> found = scanner.isOwnHouse() ? findTargets() : Collections.emptyList();
 		if (found.isEmpty())
 		{
-			// While the house reloads, the objects are gone for a moment
-			if (scanner.isSettled())
+			if (scanner.isSettled() || !scanner.isOwnHouse() && isRuledOut())
 			{
 				stop("not-built");
+			}
+			else if (!shown)
+			{
+				report("waiting");
 			}
 			return;
 		}
@@ -202,6 +231,12 @@ class HouseGuide
 			shownTick = now;
 		}
 		show(found);
+	}
+
+	private boolean isRuledOut()
+	{
+		HouseData house = store.load();
+		return house.isFullyScanned() && !HouseTargets.mayBeBuilt(request.target, house);
 	}
 
 	private List<TileObject> findTargets()
@@ -250,6 +285,7 @@ class HouseGuide
 
 		arrowObject = request.type.isArrow() ? nearest : null;
 		outlineObject = request.type.isOutline() ? nearest : null;
+		outlineNpc = outlineObject == null ? null : dummyAt(area(nearest));
 		path = tiles == null ? Collections.emptyList() : tiles.stream()
 			.map(tile -> LocalPoint.fromScene(tile.x, tile.y, worldView))
 			.collect(Collectors.toList());
@@ -277,6 +313,14 @@ class HouseGuide
 		return flags;
 	}
 
+	private NPC dummyAt(Rectangle area)
+	{
+		return dummies.stream()
+			.filter(npc -> area.contains(npc.getLocalLocation().getSceneX(), npc.getLocalLocation().getSceneY()))
+			.findFirst()
+			.orElse(null);
+	}
+
 	private static Rectangle area(TileObject object)
 	{
 		if (object instanceof GameObject)
@@ -293,6 +337,7 @@ class HouseGuide
 	{
 		arrowObject = null;
 		outlineObject = null;
+		outlineNpc = null;
 		path = Collections.emptyList();
 	}
 

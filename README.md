@@ -10,8 +10,6 @@ There is nothing to set up: install it and visit your own house once.
 - Can outline, point at or show a path to something in your house when another plugin asks. You can turn this off in the settings.
 - Sends nothing over the network.
 
-Combat dummies are not detected yet.
-
 **Plugin authors:** see [API.md](API.md).
 
 ## Development
