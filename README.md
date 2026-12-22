@@ -1,0 +1,21 @@
+# POH API
+
+Detects what is built in your player-owned house and shares it with other RuneLite plugins.
+There is nothing to set up: install it and visit your own house once.
+
+- Detects your house location, teleports, pool, altars, and skilling and storage furniture.
+- Remembers the result for each account.
+- Only saves your own house, never one you visit.
+- Read-only, and sends nothing over the network.
+
+The destinations in a Portal Nexus, combat dummies and mounted skill capes are not detected yet.
+
+**Plugin authors:** see [API.md](API.md).
+
+## Development
+
+Requires JDK 11.
+
+```bash
+JAVA_HOME=/usr/lib/jvm/java-11-openjdk ./gradlew run
+```

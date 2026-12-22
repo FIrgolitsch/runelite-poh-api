@@ -1,0 +1,207 @@
+package com.pohapi;
+
+import com.google.inject.Provides;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import javax.inject.Inject;
+import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.TileObject;
+import net.runelite.api.events.DecorativeObjectDespawned;
+import net.runelite.api.events.DecorativeObjectSpawned;
+import net.runelite.api.events.GameObjectDespawned;
+import net.runelite.api.events.GameObjectSpawned;
+import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
+import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.client.eventbus.EventBus;
+import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.PluginMessage;
+import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginDescriptor;
+
+@Slf4j
+@PluginDescriptor(
+	name = "POH API",
+	description = "Detects your player-owned house layout and shares it with other plugins",
+	tags = {"poh", "house", "api", "teleport", "portal", "nexus", "pool", "altar"}
+)
+public class PohApiPlugin extends Plugin
+{
+	@Inject
+	private Client client;
+
+	@Inject
+	private EventBus eventBus;
+
+	@Inject
+	private HouseStore store;
+
+	private final HouseScanner scanner = new HouseScanner();
+	private boolean checkLocation;
+
+	@Override
+	protected void startUp()
+	{
+		scanner.reset();
+		checkLocation = true;
+	}
+
+	@Override
+	protected void shutDown()
+	{
+		scanner.reset();
+	}
+
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		GameState state = event.getGameState();
+		if (state == GameState.LOADING)
+		{
+			scanner.sceneLoading(client.getTickCount());
+		}
+		else if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING)
+		{
+			scanner.reset();
+			checkLocation = true;
+		}
+	}
+
+	@Subscribe
+	public void onVarbitChanged(VarbitChanged event)
+	{
+		if (event.getVarbitId() == VarbitID.POH_HOUSE_KEY)
+		{
+			scanner.houseKeyChanged(client.getTickCount());
+		}
+		else if (event.getVarbitId() == VarbitID.POH_HOUSE_LOCATION)
+		{
+			checkLocation = true;
+		}
+	}
+
+	@Subscribe
+	public void onGameObjectSpawned(GameObjectSpawned event)
+	{
+		objectAdded(event.getGameObject());
+	}
+
+	@Subscribe
+	public void onGameObjectDespawned(GameObjectDespawned event)
+	{
+		objectRemoved(event.getGameObject());
+	}
+
+	@Subscribe
+	public void onDecorativeObjectSpawned(DecorativeObjectSpawned event)
+	{
+		objectAdded(event.getDecorativeObject());
+	}
+
+	@Subscribe
+	public void onDecorativeObjectDespawned(DecorativeObjectDespawned event)
+	{
+		objectRemoved(event.getDecorativeObject());
+	}
+
+	@Subscribe
+	public void onGameTick(GameTick event)
+	{
+		if (checkLocation)
+		{
+			checkLocation = false;
+			updateLocation();
+		}
+
+		Map<String, Map<String, Object>> scanned = scanner.poll(client.getTickCount());
+		if (scanned != null)
+		{
+			updateHouse(scanned);
+		}
+	}
+
+	@Subscribe
+	public void onPluginMessage(PluginMessage message)
+	{
+		if (!HouseMessages.NAMESPACE.equals(message.getNamespace()))
+		{
+			return;
+		}
+		PluginMessage reply = HouseMessages.reply(message, store.load());
+		if (reply != null)
+		{
+			eventBus.post(reply);
+		}
+	}
+
+	private void objectAdded(TileObject object)
+	{
+		if (object.getWorldView().isTopLevel())
+		{
+			scanner.objectAdded(object.getId(), client.getTickCount());
+		}
+	}
+
+	private void objectRemoved(TileObject object)
+	{
+		if (object.getWorldView().isTopLevel())
+		{
+			scanner.objectRemoved(object.getId(), client.getTickCount());
+		}
+	}
+
+	private void updateLocation()
+	{
+		// Always the player's own house location, even while visiting someone else
+		int value = client.getVarbitValue(VarbitID.POH_HOUSE_LOCATION);
+		HouseLocation location = HouseLocation.fromVarbit(value);
+		if (location == null)
+		{
+			log.debug("No known house location for value {}", value);
+			return;
+		}
+		HouseData house = store.load();
+		if (!location.name().equals(house.getHouseLocation()))
+		{
+			house.setHouseLocation(location.name());
+			publish(house, Collections.singletonList(HouseMessages.HOUSE_LOCATION));
+		}
+	}
+
+	private void updateHouse(Map<String, Map<String, Object>> scanned)
+	{
+		log.debug("Scanned own house: {}", scanned);
+		HouseData house = store.load();
+		List<String> changed = new ArrayList<>();
+		scanned.forEach((category, values) ->
+		{
+			if (!values.equals(house.getCategories().put(category, values)))
+			{
+				changed.add(category);
+			}
+		});
+		if (!changed.isEmpty())
+		{
+			publish(house, changed);
+		}
+	}
+
+	private void publish(HouseData house, List<String> changedCategories)
+	{
+		store.save(house);
+		log.debug("House data updated: {}", changedCategories);
+		eventBus.post(HouseMessages.updated(house, changedCategories));
+	}
+
+	@Provides
+	PohApiConfig provideConfig(ConfigManager configManager)
+	{
+		return configManager.getConfig(PohApiConfig.class);
+	}
+}

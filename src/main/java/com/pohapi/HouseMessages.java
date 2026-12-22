@@ -1,0 +1,115 @@
+package com.pohapi;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.runelite.client.events.PluginMessage;
+
+/**
+ * Builds the messages described in API.md. Payloads only hold standard Java types,
+ * because other plugins cannot see this plugin's classes.
+ */
+final class HouseMessages
+{
+	static final String NAMESPACE = "poh-api";
+	static final int VERSION = 1;
+	static final String HOUSE_LOCATION = "house-location";
+
+	private HouseMessages()
+	{
+	}
+
+	/**
+	 * Returns the reply to a request, or null if the message is not a request this plugin answers.
+	 */
+	static PluginMessage reply(PluginMessage request, HouseData house)
+	{
+		if (!NAMESPACE.equals(request.getNamespace()))
+		{
+			return null;
+		}
+
+		Map<String, Object> data = new HashMap<>();
+		String name = null;
+		if ("get-all".equals(request.getName()))
+		{
+			name = "all-data";
+			putAll(data, house);
+		}
+		else if (("get-" + HOUSE_LOCATION).equals(request.getName()))
+		{
+			name = HOUSE_LOCATION;
+			putLocation(data, house);
+		}
+		for (HouseCategory category : HouseCategory.values())
+		{
+			if (("get-" + category.getKey()).equals(request.getName()))
+			{
+				name = category.getKey();
+				putCategory(data, house, category);
+			}
+		}
+		if (name == null)
+		{
+			return null;
+		}
+
+		data.put("available", !data.isEmpty());
+		Object requestId = request.getData().get("requestId");
+		if (requestId != null)
+		{
+			data.put("requestId", requestId);
+		}
+		return message(name, data);
+	}
+
+	static PluginMessage updated(HouseData house, List<String> changedCategories)
+	{
+		Map<String, Object> data = new HashMap<>();
+		data.put("changedCategories", copy(changedCategories));
+		putAll(data, house);
+		return message("poh-data-updated", data);
+	}
+
+	private static PluginMessage message(String name, Map<String, Object> data)
+	{
+		data.put("version", VERSION);
+		return new PluginMessage(NAMESPACE, name, Collections.unmodifiableMap(data));
+	}
+
+	private static void putAll(Map<String, Object> data, HouseData house)
+	{
+		putLocation(data, house);
+		for (HouseCategory category : HouseCategory.values())
+		{
+			putCategory(data, house, category);
+		}
+	}
+
+	private static void putLocation(Map<String, Object> data, HouseData house)
+	{
+		if (house.getHouseLocation() != null)
+		{
+			data.put("houseLocation", house.getHouseLocation());
+		}
+	}
+
+	private static void putCategory(Map<String, Object> data, HouseData house, HouseCategory category)
+	{
+		Map<String, Object> values = house.getCategories().get(category.getKey());
+		if (values == null)
+		{
+			return;
+		}
+		Map<String, Object> copy = new HashMap<>();
+		values.forEach((key, value) -> copy.put(key, value instanceof List ? copy((List<?>) value) : value));
+		data.put(category.getKey(), Collections.unmodifiableMap(copy));
+	}
+
+	private static List<Object> copy(List<?> list)
+	{
+		return Collections.unmodifiableList(new ArrayList<>(list));
+	}
+}
