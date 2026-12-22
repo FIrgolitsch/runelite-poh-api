@@ -32,6 +32,49 @@ You do not need a dependency on this plugin.
 
 Data is kept per account, so send a new request after the player switches account.
 
+## Arrows, outlines and paths
+
+Ask POH API to show the player where something is in their own house:
+
+| Send | Flashing arrow above the target | Outline around the target | Tiles to walk to the target |
+|---|---|---|---|
+| `mark` | Yes | Yes | No |
+| `outline` | No | Yes | No |
+| `path` | Yes | Yes | Yes |
+| `path-only` | No | Yes | Yes |
+
+`clear` removes everything. With a `requestId`, only if that request is the current one.
+
+The other four take:
+
+- `target` (required): any name listed under [Data](#data), such as `BARROWS` or `ORNATE_JEWELLERY_BOX`,
+  or `SPIRIT_TREE`, `FAIRY_RING` or `OBELISK`. House locations cannot be used.
+  For a destination, a portal is used if there is one, and otherwise the Portal Nexus.
+- `timeoutSeconds` (optional): how long to show it, up to 3600. The default is 120.
+- `requestId` (optional): echoed back in every status.
+
+You can ask before the player is home: it is then shown when they arrive, if that is within 5 minutes.
+It also disappears when the player leaves the house or logs out. Only one thing is shown at a time, so a new request
+replaces the previous one, even from another plugin.
+
+The reply is `guide-status`, with `target` and `status`. It is sent again when the status changes:
+
+| Status | Meaning |
+|---|---|
+| `waiting` | The player is not in their own house yet |
+| `shown` | Everything requested is visible |
+| `no-path` | There is no way to walk there, for example because the target is on another floor. Any arrow and outline are still shown |
+| `not-built` | The house does not have it. The request has ended |
+| `cleared` | It was shown or waiting, and has ended |
+| `unknown-target` | The name does not exist |
+| `disabled` | The player turned this off in the settings |
+
+Paths ignore closed doors.
+
+```java
+eventBus.post(new PluginMessage("poh-api", "path", Map.of("target", "BARROWS", "requestId", "my-plugin")));
+```
+
 ## Data
 
 `houseLocation` is one of:

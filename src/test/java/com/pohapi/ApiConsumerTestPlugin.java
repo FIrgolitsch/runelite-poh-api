@@ -1,5 +1,6 @@
 package com.pohapi;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
@@ -27,6 +28,9 @@ public class ApiConsumerTestPlugin extends Plugin
 		"get-house-location", "get-teleports", "get-utilities", "get-skilling", "get-storage", "get-all"
 	};
 
+	private static final Map<String, String> GUIDES = Map.of(
+		"pohmark", "mark", "pohoutline", "outline", "pohpath", "path", "pohpathonly", "path-only");
+
 	@Inject
 	private EventBus eventBus;
 
@@ -53,7 +57,10 @@ public class ApiConsumerTestPlugin extends Plugin
 		}
 	}
 
-	/** Type ::pohreset in game to forget the saved house, to test the first visit again. */
+	/**
+	 * In-game commands: ::pohreset forgets the saved house, to test the first visit again.
+	 * ::pohmark, ::pohoutline, ::pohpath and ::pohpathonly take NAME [seconds]. ::pohclear ends them.
+	 */
 	@Subscribe
 	public void onCommandExecuted(CommandExecuted event)
 	{
@@ -62,12 +69,30 @@ public class ApiConsumerTestPlugin extends Plugin
 			configManager.unsetRSProfileConfiguration(PohApiConfig.GROUP, "house");
 			log.debug("[consumer] saved house cleared");
 		}
+		else if ("pohclear".equalsIgnoreCase(event.getCommand()))
+		{
+			eventBus.post(new PluginMessage("poh-api", "clear"));
+		}
+		else if (GUIDES.containsKey(event.getCommand().toLowerCase()))
+		{
+			String[] arguments = event.getArguments();
+			Map<String, Object> data = new HashMap<>();
+			data.put("requestId", "consumer-guide");
+			data.put("target", arguments.length > 0 ? arguments[0].toUpperCase() : "");
+			if (arguments.length > 1)
+			{
+				data.put("timeoutSeconds", Integer.parseInt(arguments[1]));
+			}
+			eventBus.post(new PluginMessage("poh-api", GUIDES.get(event.getCommand().toLowerCase()), data));
+		}
 	}
 
 	@Subscribe
 	public void onPluginMessage(PluginMessage message)
 	{
-		if (!"poh-api".equals(message.getNamespace()) || message.getName().startsWith("get-"))
+		if (!"poh-api".equals(message.getNamespace()) || message.getName().startsWith("get-")
+			|| "clear".equals(message.getName())
+			|| GUIDES.containsValue(message.getName()))
 		{
 			return;
 		}

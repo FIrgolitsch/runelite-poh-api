@@ -73,6 +73,21 @@ final class HouseMessages
 		return message("poh-data-updated", data);
 	}
 
+	static PluginMessage guideStatus(String target, String status, Object requestId)
+	{
+		Map<String, Object> data = new HashMap<>();
+		data.put("status", status);
+		if (target != null)
+		{
+			data.put("target", target);
+		}
+		if (requestId != null)
+		{
+			data.put("requestId", requestId);
+		}
+		return message("guide-status", data);
+	}
+
 	private static PluginMessage message(String name, Map<String, Object> data)
 	{
 		data.put("version", VERSION);

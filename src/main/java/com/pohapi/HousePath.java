@@ -1,0 +1,141 @@
+package com.pohapi;
+
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.util.ArrayDeque;
+import java.util.LinkedList;
+import java.util.List;
+import static net.runelite.api.CollisionDataFlag.BLOCK_MOVEMENT_EAST;
+import static net.runelite.api.CollisionDataFlag.BLOCK_MOVEMENT_FULL;
+import static net.runelite.api.CollisionDataFlag.BLOCK_MOVEMENT_NORTH;
+import static net.runelite.api.CollisionDataFlag.BLOCK_MOVEMENT_NORTH_EAST;
+import static net.runelite.api.CollisionDataFlag.BLOCK_MOVEMENT_NORTH_WEST;
+import static net.runelite.api.CollisionDataFlag.BLOCK_MOVEMENT_OBJECT;
+import static net.runelite.api.CollisionDataFlag.BLOCK_MOVEMENT_SOUTH;
+import static net.runelite.api.CollisionDataFlag.BLOCK_MOVEMENT_SOUTH_EAST;
+import static net.runelite.api.CollisionDataFlag.BLOCK_MOVEMENT_SOUTH_WEST;
+import static net.runelite.api.CollisionDataFlag.BLOCK_MOVEMENT_WEST;
+
+/**
+ * Finds the shortest walk through a scene. Coordinates are scene tiles, where north is a higher y.
+ */
+final class HousePath
+{
+	private static final int BLOCKED = BLOCK_MOVEMENT_FULL | BLOCK_MOVEMENT_OBJECT;
+	private static final int[][] STEPS = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+
+	private HousePath()
+	{
+	}
+
+	/**
+	 * Removes a wall from the collision flags, on both sides of it.
+	 *
+	 * @param orientation as in WallObject: 1 west, 2 north, 4 east, 8 south
+	 */
+	static void removeWall(int[][] flags, int x, int y, int orientation)
+	{
+		if ((orientation & 1) != 0)
+		{
+			clear(flags, x, y, BLOCK_MOVEMENT_WEST);
+			clear(flags, x - 1, y, BLOCK_MOVEMENT_EAST);
+		}
+		if ((orientation & 2) != 0)
+		{
+			clear(flags, x, y, BLOCK_MOVEMENT_NORTH);
+			clear(flags, x, y + 1, BLOCK_MOVEMENT_SOUTH);
+		}
+		if ((orientation & 4) != 0)
+		{
+			clear(flags, x, y, BLOCK_MOVEMENT_EAST);
+			clear(flags, x + 1, y, BLOCK_MOVEMENT_WEST);
+		}
+		if ((orientation & 8) != 0)
+		{
+			clear(flags, x, y, BLOCK_MOVEMENT_SOUTH);
+			clear(flags, x, y - 1, BLOCK_MOVEMENT_NORTH);
+		}
+	}
+
+	/**
+	 * Returns the tiles to walk to stand on or next to the target, without the start tile, or null if there is no way.
+	 */
+	static List<Point> find(int[][] flags, Point start, Rectangle target)
+	{
+		if (!inside(flags, start.x, start.y))
+		{
+			return null;
+		}
+		Point[][] from = new Point[flags.length][flags[0].length];
+		ArrayDeque<Point> queue = new ArrayDeque<>();
+		from[start.x][start.y] = start;
+		queue.add(start);
+		while (!queue.isEmpty())
+		{
+			Point tile = queue.remove();
+			if (reaches(flags, tile, target))
+			{
+				LinkedList<Point> path = new LinkedList<>();
+				for (Point step = tile; !step.equals(start); step = from[step.x][step.y])
+				{
+					path.addFirst(step);
+				}
+				return path;
+			}
+			for (int[] step : STEPS)
+			{
+				int x = tile.x + step[0];
+				int y = tile.y + step[1];
+				if (inside(flags, x, y) && from[x][y] == null && canStep(flags, tile.x, tile.y, step[0], step[1]))
+				{
+					from[x][y] = tile;
+					queue.add(new Point(x, y));
+				}
+			}
+		}
+		return null;
+	}
+
+	private static boolean reaches(int[][] flags, Point tile, Rectangle target)
+	{
+		if (target.contains(tile))
+		{
+			return true;
+		}
+		int walls = flags[tile.x][tile.y];
+		return target.contains(tile.x - 1, tile.y) && (walls & BLOCK_MOVEMENT_WEST) == 0
+			|| target.contains(tile.x + 1, tile.y) && (walls & BLOCK_MOVEMENT_EAST) == 0
+			|| target.contains(tile.x, tile.y - 1) && (walls & BLOCK_MOVEMENT_SOUTH) == 0
+			|| target.contains(tile.x, tile.y + 1) && (walls & BLOCK_MOVEMENT_NORTH) == 0;
+	}
+
+	private static boolean canStep(int[][] flags, int x, int y, int dx, int dy)
+	{
+		int horizontal = dx < 0 ? BLOCK_MOVEMENT_EAST : dx > 0 ? BLOCK_MOVEMENT_WEST : 0;
+		int vertical = dy < 0 ? BLOCK_MOVEMENT_NORTH : dy > 0 ? BLOCK_MOVEMENT_SOUTH : 0;
+		int walls = BLOCKED | horizontal | vertical;
+		if (dx == 0 || dy == 0)
+		{
+			return (flags[x + dx][y + dy] & walls) == 0;
+		}
+		int corner = dx < 0
+			? dy < 0 ? BLOCK_MOVEMENT_NORTH_EAST : BLOCK_MOVEMENT_SOUTH_EAST
+			: dy < 0 ? BLOCK_MOVEMENT_NORTH_WEST : BLOCK_MOVEMENT_SOUTH_WEST;
+		return (flags[x + dx][y + dy] & (walls | corner)) == 0
+			&& canStep(flags, x, y, dx, 0)
+			&& canStep(flags, x, y, 0, dy);
+	}
+
+	private static void clear(int[][] flags, int x, int y, int flag)
+	{
+		if (inside(flags, x, y))
+		{
+			flags[x][y] &= ~flag;
+		}
+	}
+
+	private static boolean inside(int[][] flags, int x, int y)
+	{
+		return x >= 0 && y >= 0 && x < flags.length && y < flags[x].length;
+	}
+}

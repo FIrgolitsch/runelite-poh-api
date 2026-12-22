@@ -1,0 +1,80 @@
+package com.pohapi;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.function.IntPredicate;
+
+/**
+ * Finds what a name from the API refers to, so it can be pointed at.
+ */
+final class HouseTargets
+{
+	private HouseTargets()
+	{
+	}
+
+	/** Returns a test for the object IDs of that name, or null if the name does not exist. */
+	static IntPredicate objects(String name)
+	{
+		for (HousePortal portal : HousePortal.values())
+		{
+			if (portal.name().equals(name))
+			{
+				return id -> HousePortal.fromObjectId(id) == portal;
+			}
+		}
+		for (HouseFurniture furniture : HouseFurniture.values())
+		{
+			if (furniture.name().equals(name))
+			{
+				return id -> HouseFurniture.fromObjectId(id) == furniture;
+			}
+		}
+		for (HouseTransport transport : HouseTransport.values())
+		{
+			if (transport.name().equals(name))
+			{
+				return id -> Arrays.stream(transport.getObjectIds()).anyMatch(other -> other == id);
+			}
+		}
+		return null;
+	}
+
+	static boolean isNexus(int objectId)
+	{
+		HouseFurniture furniture = HouseFurniture.fromObjectId(objectId);
+		return furniture != null && furniture.getType() == HouseFurniture.Type.PORTAL_NEXUS;
+	}
+
+	static boolean isTarget(int objectId)
+	{
+		return HousePortal.fromObjectId(objectId) != null || HouseFurniture.fromObjectId(objectId) != null
+			|| Arrays.stream(HouseTransport.values())
+				.flatMapToInt(transport -> Arrays.stream(transport.getObjectIds()))
+				.anyMatch(id -> id == objectId);
+	}
+
+	/** Returns whether the saved data has it. Only meaningful once the house has been scanned. */
+	static boolean isBuilt(String name, HouseData house)
+	{
+		for (Map<String, Object> category : house.getCategories().values())
+		{
+			for (Object value : category.values())
+			{
+				if (name.equals(value) || value instanceof List && ((List<?>) value).contains(name))
+				{
+					return true;
+				}
+			}
+			for (HouseTransport transport : HouseTransport.values())
+			{
+				if (transport.name().equals(name) && Boolean.TRUE.equals(category.get(transport.getKey())))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+}

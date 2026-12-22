@@ -18,7 +18,10 @@ import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.events.WallObjectDespawned;
+import net.runelite.api.events.WallObjectSpawned;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.chat.ChatColorType;
 import net.runelite.client.chat.ChatMessageBuilder;
 import net.runelite.client.chat.ChatMessageManager;
@@ -29,6 +32,7 @@ import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.PluginMessage;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.ui.overlay.OverlayManager;
 
 @Slf4j
 @PluginDescriptor(
@@ -56,7 +60,21 @@ public class PohApiPlugin extends Plugin
 	@Inject
 	private HouseStore store;
 
-	private final HouseScanner scanner = new HouseScanner();
+	@Inject
+	private ClientThread clientThread;
+
+	@Inject
+	private OverlayManager overlayManager;
+
+	@Inject
+	private HouseScanner scanner;
+
+	@Inject
+	private HouseGuide guide;
+
+	@Inject
+	private HouseGuideOverlay guideOverlay;
+
 	private boolean checkLocation;
 	private boolean checkNexus;
 	private int ticksSinceLogin;
@@ -68,12 +86,19 @@ public class PohApiPlugin extends Plugin
 		checkLocation = true;
 		checkNexus = true;
 		ticksSinceLogin = 0;
+		overlayManager.add(guideOverlay);
 	}
 
 	@Override
 	protected void shutDown()
 	{
+		overlayManager.remove(guideOverlay);
 		scanner.reset();
+		clientThread.invoke(() ->
+		{
+			guide.stop("cleared");
+			guide.sceneLoading();
+		});
 	}
 
 	@Subscribe
@@ -83,6 +108,7 @@ public class PohApiPlugin extends Plugin
 		if (state == GameState.LOADING)
 		{
 			scanner.sceneLoading(client.getTickCount());
+			guide.sceneLoading();
 		}
 		else if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING)
 		{
@@ -91,6 +117,7 @@ public class PohApiPlugin extends Plugin
 			checkNexus = true;
 			if (state == GameState.LOGIN_SCREEN)
 			{
+				guide.stop("cleared");
 				ticksSinceLogin = 0;
 			}
 		}
@@ -138,6 +165,21 @@ public class PohApiPlugin extends Plugin
 	}
 
 	@Subscribe
+	public void onWallObjectSpawned(WallObjectSpawned event)
+	{
+		if (event.getWallObject().getWorldView().isTopLevel())
+		{
+			guide.objectAdded(event.getWallObject());
+		}
+	}
+
+	@Subscribe
+	public void onWallObjectDespawned(WallObjectDespawned event)
+	{
+		guide.objectRemoved(event.getWallObject());
+	}
+
+	@Subscribe
 	public void onGameTick(GameTick event)
 	{
 		if (checkLocation)
@@ -158,6 +200,8 @@ public class PohApiPlugin extends Plugin
 			updateNexus();
 		}
 
+		guide.tick();
+
 		if (ticksSinceLogin < REMINDER_TICKS && ++ticksSinceLogin == REMINDER_TICKS)
 		{
 			remindToVisit();
@@ -175,7 +219,10 @@ public class PohApiPlugin extends Plugin
 		if (reply != null)
 		{
 			eventBus.post(reply);
+			return;
 		}
+		// Other plugins may send messages from any thread
+		clientThread.invoke(() -> guide.handle(message));
 	}
 
 	private void objectAdded(TileObject object)
@@ -183,6 +230,7 @@ public class PohApiPlugin extends Plugin
 		if (object.getWorldView().isTopLevel())
 		{
 			scanner.objectAdded(object.getId(), client.getTickCount());
+			guide.objectAdded(object);
 		}
 	}
 
@@ -191,6 +239,7 @@ public class PohApiPlugin extends Plugin
 		if (object.getWorldView().isTopLevel())
 		{
 			scanner.objectRemoved(object.getId(), client.getTickCount());
+			guide.objectRemoved(object);
 		}
 	}
 

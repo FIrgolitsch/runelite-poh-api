@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import javax.inject.Singleton;
 import net.runelite.api.gameval.ObjectID;
 
 /**
@@ -16,6 +17,7 @@ import net.runelite.api.gameval.ObjectID;
  * It does not for someone else's house, where the old key simply lingers. So only a key that changed
  * as the scene loaded proves ownership; its value means nothing.
  */
+@Singleton
 class HouseScanner
 {
 	/** Ticks without object changes before the scene is considered complete. */
@@ -69,6 +71,18 @@ class HouseScanner
 		lastChangeTick = tick;
 	}
 
+	/** True from the moment the player's own house starts loading. */
+	boolean isOwnHouse()
+	{
+		return ownHouse;
+	}
+
+	/** True once the objects of the player's own house have stopped changing. */
+	boolean isSettled()
+	{
+		return ownHouse && !pending;
+	}
+
 	boolean isInOtherHouse()
 	{
 		return !ownHouse && has(ObjectID.POH_EXIT_PORTAL);
@@ -107,14 +121,12 @@ class HouseScanner
 			categories.put(category.getKey(), new LinkedHashMap<>());
 		}
 
-		// The extra IDs are event decorations
-		boolean combined = has(ObjectID.POH_SPIRIT_RING, ObjectID.XMAS20_POH_SPIRIT_RING, ObjectID.LEAGUE_5_POH_SPIRIT_RING);
 		Map<String, Object> teleports = categories.get(HouseCategory.TELEPORTS.getKey());
 		teleports.put("portals", portals.stream().map(Enum::name).collect(Collectors.toList()));
-		teleports.put("spiritTree", combined
-			|| has(ObjectID.POH_SPIRIT_TREE, ObjectID.XMAS20_POH_SPIRIT_TREE, ObjectID.LEAGUE_5_POH_SPIRIT_TREE));
-		teleports.put("fairyRing", combined || has(ObjectID.POH_FAIRY_RING));
-		teleports.put("obelisk", has(ObjectID.POH_WILDERNESS_OBELISK));
+		for (HouseTransport transport : HouseTransport.values())
+		{
+			teleports.put(transport.getKey(), has(transport.getObjectIds()));
+		}
 
 		for (HouseFurniture.Type type : HouseFurniture.Type.values())
 		{

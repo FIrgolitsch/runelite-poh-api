@@ -1,0 +1,84 @@
+package com.pohapi;
+
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.util.Collections;
+import java.util.List;
+import net.runelite.api.CollisionDataFlag;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import org.junit.Test;
+
+public class HousePathTest
+{
+	private final int[][] flags = new int[10][10];
+
+	/** A wall from south to north, between x 4 and 5. */
+	private void wall(int fromY, int toY)
+	{
+		for (int y = fromY; y <= toY; y++)
+		{
+			flags[4][y] |= CollisionDataFlag.BLOCK_MOVEMENT_EAST;
+			flags[5][y] |= CollisionDataFlag.BLOCK_MOVEMENT_WEST;
+		}
+	}
+
+	private List<Point> find(int x, int y, Rectangle target)
+	{
+		return HousePath.find(flags, new Point(x, y), target);
+	}
+
+	@Test
+	public void walksStraightAndStopsNextToTheTarget()
+	{
+		flags[5][1] = CollisionDataFlag.BLOCK_MOVEMENT_OBJECT;
+		List<Point> path = find(1, 1, new Rectangle(5, 1, 1, 1));
+		assertEquals(3, path.size());
+		assertEquals(new Point(4, 1), path.get(2));
+	}
+
+	@Test
+	public void needsNoStepsWhenAlreadyThere()
+	{
+		assertEquals(Collections.emptyList(), find(4, 1, new Rectangle(5, 1, 2, 2)));
+	}
+
+	@Test
+	public void walksAroundWalls()
+	{
+		wall(0, 8);
+		List<Point> path = find(4, 0, new Rectangle(5, 0, 1, 1));
+		// 9 up, 1 across and 8 down, because a wall end cannot be cut diagonally
+		assertEquals(18, path.size());
+	}
+
+	@Test
+	public void cannotReachThroughWalls()
+	{
+		wall(0, 9);
+		assertNull(find(4, 4, new Rectangle(5, 4, 1, 1)));
+	}
+
+	@Test
+	public void removedWallCanBeWalkedThroughFromEitherSide()
+	{
+		wall(0, 9);
+		HousePath.removeWall(flags, 5, 4, 1);
+		assertNotNull(find(1, 1, new Rectangle(8, 8, 1, 1)));
+		assertNotNull(find(8, 8, new Rectangle(1, 1, 1, 1)));
+
+		wall(4, 4);
+		HousePath.removeWall(flags, 4, 4, 4);
+		assertNotNull(find(1, 1, new Rectangle(8, 8, 1, 1)));
+		assertNotNull(find(8, 8, new Rectangle(1, 1, 1, 1)));
+	}
+
+	@Test
+	public void doesNotCutCorners()
+	{
+		flags[2][1] = CollisionDataFlag.BLOCK_MOVEMENT_OBJECT;
+		List<Point> path = find(1, 1, new Rectangle(2, 2, 1, 1));
+		assertEquals(Collections.singletonList(new Point(1, 2)), path);
+	}
+}
