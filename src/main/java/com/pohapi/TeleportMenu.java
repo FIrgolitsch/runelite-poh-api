@@ -24,8 +24,8 @@ enum TeleportMenu
 		{InterfaceID.PohJewelleryBox.WEALTH, InterfaceID.PohJewelleryBox.WEALTH},
 		{InterfaceID.PohJewelleryBox.GLORY, InterfaceID.PohJewelleryBox.GLORY}
 	}),
-	/** The second one is used with the game's setting for modern menus. */
-	SPIRIT_TREE(new int[][]{
+	/** Used by spirit trees and mounted items. The second one is for the game's setting for modern menus. */
+	LIST(new int[][]{
 		{InterfaceID.Menu.LJ_LAYER1, InterfaceID.Menu.LJ_LAYER1},
 		{InterfaceID.MenuNew.TEXT, InterfaceID.MenuNew.CONTENT_SCROLL}
 	}),

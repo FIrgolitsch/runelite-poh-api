@@ -54,13 +54,19 @@ final class GuideTarget
 		{
 			SpiritTreeDestination tree = SpiritTreeDestination.fromName(destination);
 			return tree == null ? null : new GuideTarget(name, destination, HouseTargets.objects(name), null,
-				TeleportMenu.SPIRIT_TREE, tree.getKey(), tree.getMenuText());
+				TeleportMenu.LIST, tree.getKey(), tree.getMenuText());
 		}
 		if (HouseTransport.FAIRY_RING.name().equals(name))
 		{
 			// Any code that can be dialled, so that new fairy rings work as well
 			return !destination.matches("[A-D][I-L][P-S]") ? null : new GuideTarget(name, destination,
 				HouseTargets.objects(name), null, TeleportMenu.FAIRY_RING, null, destination);
+		}
+		MountedDestination mounted = MountedDestination.of(HouseFurniture.fromName(name), destination);
+		if (mounted != null)
+		{
+			return new GuideTarget(name, destination, HouseTargets.objects(name), null,
+				mounted.getKey() == null ? null : TeleportMenu.LIST, mounted.getKey(), mounted.getMenuText());
 		}
 
 		boolean anyBox = JEWELLERY_BOX.equals(name);
@@ -111,8 +117,25 @@ final class GuideTarget
 		{
 			return null;
 		}
+		if (MountedDestination.isLeftClick(objectId, destination))
+		{
+			return menuText;
+		}
 		String shownKey = nexus
 			? PortalNexus.key(client::getVarbitValue, client::getVarpValue, portal.nexusValue(destination)) : key;
-		return shownKey == null ? menuText(client) : shownKey + ": " + menuText(client);
+		String option = option(objectId);
+		return (option == null ? "" : option + " > ") + (shownKey == null ? "" : shownKey + ": ") + menuText(client);
+	}
+
+	/** Returns the right-click option that opens the menu, or null if a left click does. */
+	private String option(int objectId)
+	{
+		if (HouseTargets.isTreeAndRing(objectId))
+		{
+			return menu == TeleportMenu.FAIRY_RING ? "Ring-configure" : "Tree";
+		}
+		HouseFurniture furniture = HouseFurniture.fromObjectId(objectId);
+		return furniture == HouseFurniture.DIGSITE_PENDANT || furniture == HouseFurniture.XERICS_TALISMAN
+			? "Teleport menu" : null;
 	}
 }

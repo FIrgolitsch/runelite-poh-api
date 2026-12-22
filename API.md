@@ -93,12 +93,21 @@ Without one, the Portal Nexus still shows this for the main destination.
 | `JEWELLERY_BOX` (any), or `FANCY_JEWELLERY_BOX` and better | `WARRIORS_GUILD`, `CHAMPIONS_GUILD`, `MONASTERY`, `RANGING_GUILD`, `FISHING_GUILD`, `MINING_GUILD`, `CRAFTING_GUILD`, `COOKING_GUILD`, `WOODCUTTING_GUILD`, `FARMING_GUILD` |
 | `JEWELLERY_BOX` (any), or `ORNATE_JEWELLERY_BOX` | `MISCELLANIA`, `GRAND_EXCHANGE`, `FALADOR_PARK`, `DONDAKANS_ROCK`, `EDGEVILLE`, `KARAMJA`, `DRAYNOR_VILLAGE`, `AL_KHARID` |
 | `SPIRIT_TREE` | `TREE_GNOME_VILLAGE`, `GNOME_STRONGHOLD`, `BATTLEFIELD_OF_KHAZARD`, `GRAND_EXCHANGE`, `FELDIP_HILLS`, `PRIFDDINAS`, `PORT_SARIM`, `ETCETERIA`, `BRIMHAVEN`, `HOSIDIUS`, `FARMING_GUILD`, `POISON_WASTE`, `LAGUNA_AURORAE` |
+| `AMULET_OF_GLORY` | `EDGEVILLE`, `KARAMJA`, `DRAYNOR_VILLAGE`, `AL_KHARID` |
+| `DIGSITE_PENDANT` | `DIGSITE`, `FOSSIL_ISLAND`, `LITHKREN` |
+| `XERICS_TALISMAN` | `XERICS_LOOKOUT`, `XERICS_GLADE`, `XERICS_INFERNO`, `XERICS_HEART`, `XERICS_HONOUR` |
 | `FAIRY_RING` | The code in capital letters, such as `CKS` |
 
 So `VARROCK` with `GRAND_EXCHANGE` is the Varrock teleport, `JEWELLERY_BOX` with `GRAND_EXCHANGE` is the ring of
 wealth teleport, and `SPIRIT_TREE` with `GRAND_EXCHANGE` is the spirit tree. For a fairy ring, the text is the code to
-dial, and the outline is around its row in the travel log, if the player has been there. POH API does not check whether the player can use a destination, such as one that needs an
-achievement diary or quest. Your plugin has to check that first.
+dial, and the outline is around its row in the travel log, if the player has been there.
+
+If the menu needs a right-click option, the text starts with it, such as `Teleport menu > 2: Fossil Island` for a
+mounted pendant, or `Tree > 4: Grand Exchange` for the combined spirit tree and fairy ring. A mounted amulet of glory has
+no menu, so the text is the right-click option itself.
+
+POH API does not check whether the player can use a destination, such as one that needs an achievement diary or quest.
+Your plugin has to check that first.
 
 ```java
 eventBus.post(new PluginMessage("poh-api", "path",

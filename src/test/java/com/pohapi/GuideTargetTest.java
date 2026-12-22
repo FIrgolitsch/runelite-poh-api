@@ -111,9 +111,30 @@ public class GuideTargetTest
 		assertTrue(tree.isObject(ObjectID.POH_SPIRIT_RING));
 		assertTrue(ring.isObject(ObjectID.POH_SPIRIT_RING));
 		assertFalse(ring.isObject(ObjectID.POH_SPIRIT_TREE));
-		assertEquals("4: Grand Exchange", tree.label(null, ObjectID.POH_SPIRIT_RING));
-		assertEquals("CKS", ring.label(null, ObjectID.POH_SPIRIT_RING));
+		assertEquals("Tree > 4: Grand Exchange", tree.label(null, ObjectID.POH_SPIRIT_RING));
+		assertEquals("Ring-configure > CKS", ring.label(null, ObjectID.POH_SPIRIT_RING));
+		assertEquals("4: Grand Exchange", tree.label(null, ObjectID.POH_SPIRIT_TREE));
+		assertEquals("CKS", ring.label(null, ObjectID.POH_FAIRY_RING));
 		assertNull(GuideTarget.of("FAIRY_RING", null).label(null, ObjectID.POH_SPIRIT_RING));
+	}
+
+	@Test
+	public void mountedItemsShowHowToTeleport()
+	{
+		GuideTarget fossilIsland = GuideTarget.of("DIGSITE_PENDANT", "FOSSIL_ISLAND");
+		assertEquals("Teleport menu > 2: Fossil Island", fossilIsland.label(null, ObjectID.POH_AMULET_DIGSITE));
+		assertEquals("Teleport menu > 2: Fossil Island", fossilIsland.label(null, ObjectID.POH_AMULET_DIG_DIGSITE));
+		assertEquals("Fossil Island", fossilIsland.label(null, ObjectID.POH_AMULET_DIG_FOSSIL));
+		assertEquals("Teleport menu > 5: Xeric's Honour",
+			GuideTarget.of("XERICS_TALISMAN", "XERICS_HONOUR").label(null, ObjectID.POH_AMULET_XERIC));
+
+		GuideTarget glory = GuideTarget.of("AMULET_OF_GLORY", "EDGEVILLE");
+		assertEquals("Edgeville", glory.label(null, ObjectID.POH_TROPHY_AMULETOFGLORY_4));
+		assertNull(glory.getMenu());
+		assertNull(GuideTarget.of("AMULET_OF_GLORY", "GRAND_EXCHANGE"));
+		assertNull(GuideTarget.of("DIGSITE_PENDANT", "EDGEVILLE"));
+		assertNull(GuideTarget.of("MYTHICAL_CAPE", "EDGEVILLE"));
+		assertNull(GuideTarget.of("DIGSITE_PENDANT", null).label(null, ObjectID.POH_AMULET_DIGSITE));
 	}
 
 	@Test

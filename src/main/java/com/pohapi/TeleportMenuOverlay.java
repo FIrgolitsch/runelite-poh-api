@@ -40,7 +40,7 @@ class TeleportMenuOverlay extends Overlay
 	void findRow()
 	{
 		GuideTarget target = guide.getShownTarget();
-		String text = target == null ? null : target.menuText(client);
+		String text = target == null || target.getMenu() == null ? null : target.menuText(client);
 		row = text == null ? null : target.getMenu().findRow(client, text);
 	}
 

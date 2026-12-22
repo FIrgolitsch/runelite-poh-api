@@ -43,6 +43,13 @@ final class HouseTargets
 		return furniture != null && furniture.getType() == HouseFurniture.Type.PORTAL_NEXUS;
 	}
 
+	/** The combined spirit tree and fairy ring. */
+	static boolean isTreeAndRing(int objectId)
+	{
+		return objects(HouseTransport.SPIRIT_TREE.name()).test(objectId)
+			&& objects(HouseTransport.FAIRY_RING.name()).test(objectId);
+	}
+
 	static boolean isTarget(int objectId)
 	{
 		return HousePortal.fromObjectId(objectId) != null || HouseFurniture.fromObjectId(objectId) != null
