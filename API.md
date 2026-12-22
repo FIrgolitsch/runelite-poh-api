@@ -88,7 +88,8 @@ eventBus.post(new PluginMessage("poh-api", "path", Map.of("target", "BARROWS", "
 | `portalNexus` | `String` | `NONE`, `MARBLE_PORTAL_NEXUS`, `GILDED_PORTAL_NEXUS` or `CRYSTALLINE_PORTAL_NEXUS` |
 | `portalNexusDestinations` | `List<String>` | Destinations stored in the Portal Nexus, listed below. Empty if there is no nexus |
 | `jewelleryBox` | `String` | `NONE`, `BASIC_JEWELLERY_BOX`, `FANCY_JEWELLERY_BOX` or `ORNATE_JEWELLERY_BOX` |
-| `mountedItems` | `List<String>` | Any of `AMULET_OF_GLORY`, `DIGSITE_PENDANT`, `XERICS_TALISMAN`, `MYTHICAL_CAPE` |
+| `mountedItems` | `List<String>` | Any of `AMULET_OF_GLORY`, `DIGSITE_PENDANT`, `XERICS_TALISMAN` |
+| `mountedCapes` | `List<String>` | Mounted capes, listed below |
 | `spiritTree` | `Boolean` | Also true for the combined spirit tree and fairy ring |
 | `fairyRing` | `Boolean` | Also true for the combined spirit tree and fairy ring |
 | `obelisk` | `Boolean` | Wilderness obelisk |
@@ -98,6 +99,11 @@ Destinations of portals and the Portal Nexus:
 
 Some destinations have a second destination, chosen in game. They are always reported by the main name:
 `VARROCK` (also Grand Exchange), `CAMELOT` (also Seers' Village) and `YANILLE` (also Watchtower).
+
+Mounted capes:
+`AGILITY_CAPE`, `ATTACK_CAPE`, `CONSTRUCTION_CAPE`, `COOKING_CAPE`, `CRAFTING_CAPE`, `DEFENCE_CAPE`, `FARMING_CAPE`, `FIREMAKING_CAPE`, `FISHING_CAPE`, `FLETCHING_CAPE`, `HERBLORE_CAPE`, `HITPOINTS_CAPE`, `HUNTER_CAPE`, `MAGIC_CAPE`, `MINING_CAPE`, `PRAYER_CAPE`, `RANGED_CAPE`, `RUNECRAFT_CAPE`, `SAILING_CAPE`, `SLAYER_CAPE`, `SMITHING_CAPE`, `STRENGTH_CAPE`, `THIEVING_CAPE`, `WOODCUTTING_CAPE`, `MYTHICAL_CAPE`, `QUEST_CAPE`, `MUSIC_CAPE`, `ACHIEVEMENT_DIARY_CAPE`, `CHAMPIONS_CAPE`, `FIRE_CAPE`, `INFERNAL_CAPE`, `MAX_CAPE`, `FIRE_MAX_CAPE`, `INFERNAL_MAX_CAPE`, `SARADOMIN_MAX_CAPE`, `ZAMORAK_MAX_CAPE`, `GUTHIX_MAX_CAPE`, `IMBUED_SARADOMIN_MAX_CAPE`, `IMBUED_ZAMORAK_MAX_CAPE`, `IMBUED_GUTHIX_MAX_CAPE`, `ACCUMULATOR_MAX_CAPE`, `ASSEMBLER_MAX_CAPE`, `MASORI_ASSEMBLER_MAX_CAPE`, `ARDOUGNE_MAX_CAPE`, `MYTHICAL_MAX_CAPE`, `DIZANAS_MAX_CAPE`.
+
+Trimmed and untrimmed capes have the same name. Not every cape has a teleport.
 
 In the tables below, a `String` is `NONE` if nothing is built, and otherwise the best one built.
 A `List` contains everything built, and may be empty.
@@ -145,7 +151,7 @@ A `List` contains everything built, and may be empty.
 New keys and names may be added without a version change. Ignore names you do not know, and expect a new key
 to be missing until the player next visits their house.
 
-**Not detected yet:** combat dummies and mounted skill capes.
+**Not detected yet:** combat dummies.
 A missing destination does not mean the player cannot reach that destination from their house.
 
 ## Example

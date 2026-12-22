@@ -178,7 +178,7 @@ class HouseGuide
 		if (!shown && !scanner.isSettled())
 		{
 			HouseData house = store.load();
-			if (!scanner.isOwnHouse() && house.isFullyScanned() && !HouseTargets.isBuilt(request.target, house))
+			if (!scanner.isOwnHouse() && house.isFullyScanned() && !HouseTargets.mayBeBuilt(request.target, house))
 			{
 				stop("not-built");
 				return;

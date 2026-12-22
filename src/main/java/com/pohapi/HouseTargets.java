@@ -24,12 +24,10 @@ final class HouseTargets
 				return id -> HousePortal.fromObjectId(id) == portal;
 			}
 		}
-		for (HouseFurniture furniture : HouseFurniture.values())
+		HouseFurniture furniture = furniture(name);
+		if (furniture != null)
 		{
-			if (furniture.name().equals(name))
-			{
-				return id -> HouseFurniture.fromObjectId(id) == furniture;
-			}
+			return id -> HouseFurniture.fromObjectId(id) == furniture;
 		}
 		for (HouseTransport transport : HouseTransport.values())
 		{
@@ -55,14 +53,15 @@ final class HouseTargets
 				.anyMatch(id -> id == objectId);
 	}
 
-	/** Returns whether the saved data has it. Only meaningful once the house has been scanned. */
-	static boolean isBuilt(String name, HouseData house)
+	/** Returns false if the saved data rules it out. Only meaningful once the house has been scanned. */
+	static boolean mayBeBuilt(String name, HouseData house)
 	{
 		for (Map<String, Object> category : house.getCategories().values())
 		{
 			for (Object value : category.values())
 			{
-				if (name.equals(value) || value instanceof List && ((List<?>) value).contains(name))
+				if (name.equals(value) || value instanceof List && ((List<?>) value).contains(name)
+					|| value instanceof String && isWorseThan(name, (String) value))
 				{
 					return true;
 				}
@@ -76,5 +75,21 @@ final class HouseTargets
 			}
 		}
 		return false;
+	}
+
+	/** Only the best of a type is saved, so a worse one may be built as well. */
+	private static boolean isWorseThan(String name, String best)
+	{
+		HouseFurniture worse = furniture(name);
+		HouseFurniture better = furniture(best);
+		return worse != null && better != null && worse.getType() == better.getType() && worse.compareTo(better) < 0;
+	}
+
+	private static HouseFurniture furniture(String name)
+	{
+		return Arrays.stream(HouseFurniture.values())
+			.filter(furniture -> furniture.name().equals(name))
+			.findFirst()
+			.orElse(null);
 	}
 }

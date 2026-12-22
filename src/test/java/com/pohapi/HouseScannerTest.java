@@ -149,7 +149,8 @@ public class HouseScannerTest
 		load(10, true, ObjectID.POH_AMULET_DIGSITE, ObjectID.POH_MOUNTED_MYTHICALCAPE,
 			ObjectID.POH_POOL_REGENERATION, ObjectID.POH_ALTAR_OCCULT, ObjectID.POH_TORCH_7_LIT);
 		Map<String, Map<String, Object>> house = scanner.poll(12);
-		assertEquals(Arrays.asList("DIGSITE_PENDANT", "MYTHICAL_CAPE"), house.get("teleports").get("mountedItems"));
+		assertEquals(Collections.singletonList("DIGSITE_PENDANT"), house.get("teleports").get("mountedItems"));
+		assertEquals(Collections.singletonList("MYTHICAL_CAPE"), house.get("teleports").get("mountedCapes"));
 		assertEquals("ORNATE_REJUVENATION_POOL", house.get("utilities").get("pool"));
 		assertEquals("NONE", house.get("utilities").get("chapelAltar"));
 		assertEquals("MARBLE_INCENSE_BURNERS", house.get("utilities").get("altarBurners"));
@@ -173,7 +174,7 @@ public class HouseScannerTest
 			ObjectID.POH_TROPHY_MYTHICAL_CAPE, ObjectID.POH_MOUNTED_MYTHICALCAPE);
 		Map<String, Map<String, Object>> house = scanner.poll(12);
 		assertEquals("GILDED_ALTAR", house.get("utilities").get("chapelAltar"));
-		assertEquals(Collections.singletonList("MYTHICAL_CAPE"), house.get("teleports").get("mountedItems"));
+		assertEquals(Collections.singletonList("MYTHICAL_CAPE"), house.get("teleports").get("mountedCapes"));
 	}
 
 	@Test

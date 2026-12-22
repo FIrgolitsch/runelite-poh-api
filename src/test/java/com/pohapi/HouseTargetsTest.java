@@ -50,11 +50,30 @@ public class HouseTargetsTest
 		assertFalse(scanner.isSettled());
 		HouseData house = new HouseData("RELLEKKA", scanner.poll(5));
 		assertTrue(scanner.isSettled());
-		assertTrue(HouseTargets.isBuilt("WEISS", house));
-		assertTrue(HouseTargets.isBuilt("ORNATE_JEWELLERY_BOX", house));
-		assertTrue(HouseTargets.isBuilt("FAIRY_RING", house));
-		assertFalse(HouseTargets.isBuilt("SPIRIT_TREE", house));
-		assertFalse(HouseTargets.isBuilt("BARROWS", house));
+		assertTrue(HouseTargets.mayBeBuilt("WEISS", house));
+		assertTrue(HouseTargets.mayBeBuilt("ORNATE_JEWELLERY_BOX", house));
+		assertTrue(HouseTargets.mayBeBuilt("FAIRY_RING", house));
+		// Only the best jewellery box is saved
+		assertTrue(HouseTargets.mayBeBuilt("BASIC_JEWELLERY_BOX", house));
+		assertFalse(HouseTargets.mayBeBuilt("MARBLE_PORTAL_NEXUS", house));
+		assertFalse(HouseTargets.mayBeBuilt("SPIRIT_TREE", house));
+		assertFalse(HouseTargets.mayBeBuilt("BARROWS", house));
+	}
+
+	@Test
+	public void findsMountedCapes()
+	{
+		HouseScanner scanner = new HouseScanner();
+		scanner.houseKeyChanged(1);
+		scanner.sceneLoading(1);
+		for (int id : new int[]{ObjectID.POH_EXIT_PORTAL, ObjectID.POH_MOUNTED_CRAFTING_CAPE_TRIM,
+			ObjectID.POH_MOUNTED_CRAFTING_CAPE, ObjectID.POH_MOUNTED_MAX_CAPE_ARDY})
+		{
+			scanner.objectAdded(id, 1);
+		}
+		assertEquals(Arrays.asList("CRAFTING_CAPE", "ARDOUGNE_MAX_CAPE"),
+			scanner.poll(5).get("teleports").get("mountedCapes"));
+		assertTrue(HouseTargets.objects("CRAFTING_CAPE").test(ObjectID.POH_MOUNTED_CRAFTING_CAPE_TRIM));
 	}
 
 	@Test
