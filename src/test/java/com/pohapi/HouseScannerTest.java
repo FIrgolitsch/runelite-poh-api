@@ -227,4 +227,18 @@ public class HouseScannerTest
 			}
 		}
 	}
+
+	@Test
+	public void acceptsTheAnnihilationExitPortal()
+	{
+		HouseScanner scanner = new HouseScanner();
+		scanner.sceneLoading(1);
+		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL_WILDERNESS, 1);
+		assertTrue(scanner.isInOtherHouse());
+
+		scanner.houseKeyChanged(5);
+		scanner.sceneLoading(5);
+		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL_WILDERNESS, 5);
+		assertNotNull(scanner.poll(9));
+	}
 }

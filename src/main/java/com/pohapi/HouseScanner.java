@@ -26,6 +26,9 @@ class HouseScanner
 
 	private static final int NEVER = -1;
 
+	/** Every house has at least one of these. */
+	private static final int[] EXIT_PORTALS = {ObjectID.POH_EXIT_PORTAL, ObjectID.POH_EXIT_PORTAL_WILDERNESS};
+
 	private final Map<Integer, Integer> objects = new HashMap<>();
 	private int keyChangedTick = NEVER;
 	private int lastChangeTick;
@@ -107,7 +110,7 @@ class HouseScanner
 
 	boolean isInOtherHouse()
 	{
-		return !ownHouse && has(ObjectID.POH_EXIT_PORTAL);
+		return !ownHouse && has(EXIT_PORTALS);
 	}
 
 	/**
@@ -115,7 +118,7 @@ class HouseScanner
 	 */
 	Map<String, Map<String, Object>> poll(int tick)
 	{
-		if (!pending || tick - lastChangeTick < SETTLE_TICKS || !has(ObjectID.POH_EXIT_PORTAL))
+		if (!pending || tick - lastChangeTick < SETTLE_TICKS || !has(EXIT_PORTALS))
 		{
 			return null;
 		}
@@ -165,6 +168,11 @@ class HouseScanner
 			categories.get(type.getCategory().getKey()).put(type.getKey(), value);
 		}
 		return categories;
+	}
+
+	static boolean isExitPortal(int objectId)
+	{
+		return Arrays.stream(EXIT_PORTALS).anyMatch(id -> id == objectId);
 	}
 
 	private boolean has(int... ids)
