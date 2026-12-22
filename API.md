@@ -237,3 +237,6 @@ public void onPluginMessage(PluginMessage message)
 ```
 
 Call `requestTeleports()` once the player has logged in. After that, updates arrive on their own.
+
+For a full example that reads the house, chooses a teleport to the Grand Exchange and asks for the path to it, see
+`pathToGrandExchange()` in [ApiConsumerTestPlugin](src/test/java/com/pohapi/ApiConsumerTestPlugin.java).

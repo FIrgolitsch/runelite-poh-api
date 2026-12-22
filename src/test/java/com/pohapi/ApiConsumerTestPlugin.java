@@ -4,10 +4,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
+import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.Quest;
+import net.runelite.api.QuestState;
 import net.runelite.api.events.CommandExecuted;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
@@ -19,6 +23,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Only loaded by the development client, never released. Uses the API as another plugin would, and logs the result.
+ * For a complete example, see {@link #pathToGrandExchange()}: it reads what is in the house, chooses a teleport and asks
+ * for the path to it.
  */
 @PluginDescriptor(name = "POH API test consumer")
 public class ApiConsumerTestPlugin extends Plugin
@@ -32,6 +38,9 @@ public class ApiConsumerTestPlugin extends Plugin
 		"pohmark", "mark", "pohoutline", "outline", "pohpath", "path", "pohpathonly", "path-only");
 
 	@Inject
+	private Client client;
+
+	@Inject
 	private EventBus eventBus;
 
 	@Inject
@@ -39,12 +48,16 @@ public class ApiConsumerTestPlugin extends Plugin
 
 	private int ticks;
 
+	/** From the last reply or update, or null if the house is not known. */
+	private Map<?, ?> teleports;
+
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged event)
 	{
 		if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
 		{
 			ticks = 0;
+			teleports = null;
 		}
 	}
 
@@ -60,6 +73,7 @@ public class ApiConsumerTestPlugin extends Plugin
 	/**
 	 * In-game commands: ::pohreset forgets the saved house, to test the first visit again.
 	 * ::pohmark, ::pohoutline, ::pohpath and ::pohpathonly take NAME [DESTINATION] [seconds]. ::pohclear ends them.
+	 * ::pohge paths to a teleport to the Grand Exchange.
 	 */
 	@Subscribe
 	public void onCommandExecuted(CommandExecuted event)
@@ -72,6 +86,10 @@ public class ApiConsumerTestPlugin extends Plugin
 		else if ("pohclear".equalsIgnoreCase(event.getCommand()))
 		{
 			eventBus.post(new PluginMessage("poh-api", "clear"));
+		}
+		else if ("pohge".equalsIgnoreCase(event.getCommand()))
+		{
+			pathToGrandExchange();
 		}
 		else if (GUIDES.containsKey(event.getCommand().toLowerCase()))
 		{
@@ -94,6 +112,43 @@ public class ApiConsumerTestPlugin extends Plugin
 		}
 	}
 
+	private void pathToGrandExchange()
+	{
+		if (teleports == null)
+		{
+			log.debug("[consumer] the house is not known yet");
+			return;
+		}
+		String target;
+		if ("ORNATE_JEWELLERY_BOX".equals(teleports.get("jewelleryBox")))
+		{
+			target = "JEWELLERY_BOX";
+		}
+		else if (Boolean.TRUE.equals(teleports.get("spiritTree"))
+			&& Quest.TREE_GNOME_VILLAGE.getState(client) == QuestState.FINISHED)
+		{
+			target = "SPIRIT_TREE";
+		}
+		else if ((contains("portals", "VARROCK") || contains("portalNexusDestinations", "VARROCK"))
+			&& client.getVarbitValue(VarbitID.VARROCK_MEDIUM_REWARD) == 1)
+		{
+			// POH API does not check this, so the plugin that asks has to
+			target = "VARROCK";
+		}
+		else
+		{
+			log.debug("[consumer] no teleport to the Grand Exchange");
+			return;
+		}
+		eventBus.post(new PluginMessage("poh-api", "path",
+			Map.of("target", target, "destination", "GRAND_EXCHANGE", "requestId", "consumer-guide")));
+	}
+
+	private boolean contains(String key, String value)
+	{
+		return teleports.get(key) instanceof List && ((List<?>) teleports.get(key)).contains(value);
+	}
+
 	@Subscribe
 	public void onPluginMessage(PluginMessage message)
 	{
@@ -106,6 +161,10 @@ public class ApiConsumerTestPlugin extends Plugin
 		boolean update = "poh-data-updated".equals(message.getName());
 		log.debug("[consumer] {} {} plainTypes={} data={}", update ? "UPDATE" : "REPLY", message.getName(),
 			isPlain(message.getData()), message.getData());
+		if (message.getData().get("teleports") instanceof Map)
+		{
+			teleports = (Map<?, ?>) message.getData().get("teleports");
+		}
 		if (update)
 		{
 			request();
