@@ -21,6 +21,11 @@ class HouseData
 	private Map<String, Map<String, Object>> categories = new LinkedHashMap<>();
 
 	/**
+	 * Tiles to walk from the exit portal by object ID, or -1 if there is no way. Empty until the house has been scanned.
+	 */
+	private Map<Integer, Integer> portalDistances = new LinkedHashMap<>();
+
+	/**
 	 * Returns false if the house was never scanned, or was scanned by a version that detected less.
 	 */
 	boolean isFullyScanned()

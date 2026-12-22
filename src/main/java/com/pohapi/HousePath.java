@@ -3,6 +3,7 @@ package com.pohapi;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
 import static net.runelite.api.CollisionDataFlag.BLOCK_MOVEMENT_EAST;
@@ -94,6 +95,56 @@ final class HousePath
 			}
 		}
 		return null;
+	}
+
+	/** Returns how many tiles it is to walk to every tile, or -1 if there is no way. */
+	static int[][] distances(int[][] flags, Point start)
+	{
+		int[][] distances = new int[flags.length][flags[0].length];
+		for (int[] column : distances)
+		{
+			Arrays.fill(column, -1);
+		}
+		if (!inside(flags, start.x, start.y))
+		{
+			return distances;
+		}
+		ArrayDeque<Point> queue = new ArrayDeque<>();
+		distances[start.x][start.y] = 0;
+		queue.add(start);
+		while (!queue.isEmpty())
+		{
+			Point tile = queue.remove();
+			for (int[] step : STEPS)
+			{
+				int x = tile.x + step[0];
+				int y = tile.y + step[1];
+				if (inside(flags, x, y) && distances[x][y] < 0 && canStep(flags, tile.x, tile.y, step[0], step[1]))
+				{
+					distances[x][y] = distances[tile.x][tile.y] + 1;
+					queue.add(new Point(x, y));
+				}
+			}
+		}
+		return distances;
+	}
+
+	/** Returns the distance to stand on or next to the target, or -1 if there is no way. */
+	static int distance(int[][] flags, int[][] distances, Rectangle target)
+	{
+		int nearest = -1;
+		for (int x = target.x - 1; x <= target.x + target.width; x++)
+		{
+			for (int y = target.y - 1; y <= target.y + target.height; y++)
+			{
+				if (inside(flags, x, y) && distances[x][y] >= 0 && (nearest < 0 || distances[x][y] < nearest)
+					&& reaches(flags, new Point(x, y), target))
+				{
+					nearest = distances[x][y];
+				}
+			}
+		}
+		return nearest;
 	}
 
 	private static boolean reaches(int[][] flags, Point tile, Rectangle target)

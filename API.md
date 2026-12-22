@@ -48,7 +48,7 @@ Ask POH API to show the player where something is in their own house:
 The other four take:
 
 - `target` (required): any name listed under [Data](#data), such as `BARROWS` or `ORNATE_JEWELLERY_BOX`,
-  or `SPIRIT_TREE`, `FAIRY_RING` or `OBELISK`. House locations cannot be used.
+  or `SPIRIT_TREE`, `FAIRY_RING`, `OBELISK` or `EXIT_PORTAL`. House locations cannot be used.
   For a destination, a portal is used if there is one, and otherwise the Portal Nexus.
 - `destination` (optional): the teleport to use there. See [Teleport destinations](#teleport-destinations).
 - `timeoutSeconds` (optional): how long to show it, up to 3600. The default is 120.
@@ -75,6 +75,32 @@ Paths ignore closed doors.
 
 ```java
 eventBus.post(new PluginMessage("poh-api", "path", Map.of("target", "BARROWS", "requestId", "my-plugin")));
+```
+
+### Distance
+
+Send `get-distance` with a `target`, and optionally a `destination` and `requestId`, to find out how far the player has
+to walk to it. This helps when several teleports go to the same place: check which ones the player can use, ask for the
+distance to each, and send `path` for the one you choose. It shows nothing on screen.
+
+At home, it is measured from where the player is. Otherwise it is measured from the exit portal, where players arrive
+when they teleport home, as it was at their last visit.
+
+The reply is `distance`, with `target`, `destination` if you sent one, and `status`:
+
+| Status | Meaning |
+|---|---|
+| `found` | `tiles` is the number of tiles to walk, or 0 if it is right there. `from` is `player` or `portal` |
+| `no-path` | There is no way to walk there, for example because it is on another floor |
+| `not-built` | The house does not have it |
+| `unknown` | The player has not visited their house yet since distances were added |
+| `unknown-target`, `unknown-destination` | As above |
+
+`tiles` and `from` are only there with `found`. If there are several of the same object, it is the distance to the nearest one.
+
+```java
+eventBus.post(new PluginMessage("poh-api", "get-distance",
+	Map.of("target", "SPIRIT_TREE", "destination", "GRAND_EXCHANGE", "requestId", "my-plugin")));
 ```
 
 ### Teleport destinations

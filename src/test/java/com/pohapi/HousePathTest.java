@@ -81,4 +81,19 @@ public class HousePathTest
 		List<Point> path = find(1, 1, new Rectangle(2, 2, 1, 1));
 		assertEquals(Collections.singletonList(new Point(1, 2)), path);
 	}
+
+	@Test
+	public void distancesMatchTheRoutes()
+	{
+		wall(0, 8);
+		flags[7][3] = CollisionDataFlag.BLOCK_MOVEMENT_OBJECT;
+		int[][] distances = HousePath.distances(flags, new Point(1, 1));
+		for (Rectangle target : new Rectangle[]{new Rectangle(5, 0, 1, 1), new Rectangle(7, 3, 1, 1),
+			new Rectangle(1, 1, 2, 2), new Rectangle(2, 1, 1, 1), new Rectangle(8, 8, 2, 2)})
+		{
+			assertEquals(find(1, 1, target).size(), HousePath.distance(flags, distances, target));
+		}
+		wall(9, 9);
+		assertEquals(-1, HousePath.distance(flags, HousePath.distances(flags, new Point(1, 1)), new Rectangle(7, 3, 1, 1)));
+	}
 }

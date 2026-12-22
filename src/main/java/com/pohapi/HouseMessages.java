@@ -73,7 +73,25 @@ final class HouseMessages
 		return message("poh-data-updated", data);
 	}
 
+	/** The tiles, and what they are measured from, are null if there is no distance. */
+	static PluginMessage distance(String target, String destination, String status, Integer tiles, String from,
+		Object requestId)
+	{
+		Map<String, Object> data = status(target, destination, status, requestId);
+		if (tiles != null)
+		{
+			data.put("tiles", tiles);
+			data.put("from", from);
+		}
+		return message("distance", data);
+	}
+
 	static PluginMessage guideStatus(String target, String destination, String status, Object requestId)
+	{
+		return message("guide-status", status(target, destination, status, requestId));
+	}
+
+	private static Map<String, Object> status(String target, String destination, String status, Object requestId)
 	{
 		Map<String, Object> data = new HashMap<>();
 		data.put("status", status);
@@ -89,7 +107,7 @@ final class HouseMessages
 		{
 			data.put("requestId", requestId);
 		}
-		return message("guide-status", data);
+		return data;
 	}
 
 	private static PluginMessage message(String name, Map<String, Object> data)

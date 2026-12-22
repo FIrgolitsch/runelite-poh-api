@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
+import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Quest;
@@ -73,6 +74,7 @@ public class ApiConsumerTestPlugin extends Plugin
 	/**
 	 * In-game commands: ::pohreset forgets the saved house, to test the first visit again.
 	 * ::pohmark, ::pohoutline, ::pohpath and ::pohpathonly take NAME [DESTINATION] [seconds]. ::pohclear ends them.
+	 * ::pohdistance NAME [DESTINATION] writes the number of tiles to walk in the chat.
 	 * ::pohge paths to a teleport to the Grand Exchange.
 	 */
 	@Subscribe
@@ -86,6 +88,17 @@ public class ApiConsumerTestPlugin extends Plugin
 		else if ("pohclear".equalsIgnoreCase(event.getCommand()))
 		{
 			eventBus.post(new PluginMessage("poh-api", "clear"));
+		}
+		else if ("pohdistance".equalsIgnoreCase(event.getCommand()) && event.getArguments().length > 0)
+		{
+			Map<String, Object> data = new HashMap<>();
+			data.put("requestId", "consumer-distance");
+			data.put("target", event.getArguments()[0].toUpperCase());
+			if (event.getArguments().length > 1)
+			{
+				data.put("destination", event.getArguments()[1].toUpperCase());
+			}
+			eventBus.post(new PluginMessage("poh-api", "get-distance", data));
 		}
 		else if ("pohge".equalsIgnoreCase(event.getCommand()))
 		{
@@ -161,6 +174,12 @@ public class ApiConsumerTestPlugin extends Plugin
 		boolean update = "poh-data-updated".equals(message.getName());
 		log.debug("[consumer] {} {} plainTypes={} data={}", update ? "UPDATE" : "REPLY", message.getName(),
 			isPlain(message.getData()), message.getData());
+		if ("distance".equals(message.getName()))
+		{
+			Map<String, Object> data = message.getData();
+			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
+				data.get("target") + ": " + data.get("status") + ", tiles: " + data.get("tiles") + ", from: " + data.get("from"), null);
+		}
 		if (message.getData().get("teleports") instanceof Map)
 		{
 			teleports = (Map<?, ?>) message.getData().get("teleports");

@@ -51,6 +51,10 @@ class HouseStore
 		{
 			house.setCategories(new LinkedHashMap<>());
 		}
+		if (house.getPortalDistances() == null)
+		{
+			house.setPortalDistances(new LinkedHashMap<>());
+		}
 		return house;
 	}
 }

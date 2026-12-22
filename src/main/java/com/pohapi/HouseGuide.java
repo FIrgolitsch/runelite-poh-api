@@ -4,9 +4,13 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.IntPredicate;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -49,6 +53,9 @@ class HouseGuide
 	private final Set<WallObject> walls = new HashSet<>();
 	private final Set<NPC> dummies = new HashSet<>();
 
+	/** The exit portal where the player arrived, or null. */
+	private TileObject arrivalPortal;
+
 	private Request request;
 	private int requestedTick;
 	private int shownTick;
@@ -87,7 +94,15 @@ class HouseGuide
 		private final Object id;
 	}
 
-	/** Handles a {@link GuideType} or clear message, and ignores others. */
+	/** The nearest object, and the tiles to walk there or null. */
+	@RequiredArgsConstructor
+	private static class Nearest
+	{
+		private final TileObject object;
+		private final List<Point> tiles;
+	}
+
+	/** Handles a {@link GuideType}, clear or distance message, and ignores others. */
 	void handle(PluginMessage message)
 	{
 		Object id = message.getData().get("requestId");
@@ -99,8 +114,9 @@ class HouseGuide
 			}
 			return;
 		}
+		boolean distance = "get-distance".equals(message.getName());
 		GuideType type = GuideType.fromMessageName(message.getName());
-		if (type == null)
+		if (type == null && !distance)
 		{
 			return;
 		}
@@ -118,9 +134,14 @@ class HouseGuide
 		{
 			problem = "unknown-destination";
 		}
-		else if (!config.showGuides())
+		else if (!distance && !config.showGuides())
 		{
 			problem = "disabled";
+		}
+		if (distance)
+		{
+			replyDistance(name, destination, target, problem, id);
+			return;
 		}
 		if (problem != null)
 		{
@@ -133,6 +154,97 @@ class HouseGuide
 		shownTick = NEVER;
 		lastStatus = null;
 		update();
+	}
+
+	/**
+	 * Measured from the player at home, and otherwise from the exit portal at the last visit.
+	 * Shows nothing, and leaves the current request alone.
+	 */
+	private void replyDistance(String name, String destination, GuideTarget target, String problem, Object id)
+	{
+		String status = problem;
+		String from = null;
+		Integer tiles = null;
+		if (status == null)
+		{
+			List<TileObject> found = scanner.isOwnHouse() ? findTargets(target) : Collections.emptyList();
+			Nearest nearest = found.isEmpty() ? null : nearest(found, true);
+			if (nearest != null)
+			{
+				from = "player";
+				tiles = nearest.tiles == null ? -1 : nearest.tiles.size();
+			}
+			else if (!found.isEmpty() || !scanner.isSettled())
+			{
+				Map<Integer, Integer> saved = store.load().getPortalDistances();
+				from = "portal";
+				tiles = savedDistance(saved, target, nexusHas(target));
+				status = saved.isEmpty() ? "unknown" : null;
+			}
+			if (status == null)
+			{
+				status = tiles == null ? "not-built" : tiles < 0 ? "no-path" : "found";
+			}
+			if (!"found".equals(status))
+			{
+				from = null;
+				tiles = null;
+			}
+		}
+		log.debug("Distance to {} {}: {} {} from {}", name, destination, status, tiles, from);
+		eventBus.post(HouseMessages.distance(name, destination, status, tiles, from, id));
+	}
+
+	/** Returns -1 if there is no way to walk there, or null if it is not built. */
+	static Integer savedDistance(Map<Integer, Integer> saved, GuideTarget target, boolean nexusHasTarget)
+	{
+		Integer tiles = nearest(saved, target::isObject);
+		return tiles == null && nexusHasTarget ? nearest(saved, HouseTargets::isNexus) : tiles;
+	}
+
+	private static Integer nearest(Map<Integer, Integer> saved, IntPredicate objects)
+	{
+		Integer nearest = null;
+		for (Map.Entry<Integer, Integer> entry : saved.entrySet())
+		{
+			int tiles = entry.getValue();
+			if (objects.test(entry.getKey()) && (nearest == null || nearest < 0 || tiles >= 0 && tiles < nearest))
+			{
+				nearest = tiles;
+			}
+		}
+		return nearest;
+	}
+
+	/** Returns the tiles to walk from the exit portal by object ID, or -1 if there is no way. Null if it cannot tell. */
+	Map<Integer, Integer> measureFromPortal()
+	{
+		WorldView worldView = client.getTopLevelWorldView();
+		LocalPoint player = LocalPoint.fromWorld(worldView, client.getLocalPlayer().getWorldLocation());
+		if (arrivalPortal == null && player != null)
+		{
+			// There can be more than one. The player has only just arrived, so it is the nearest
+			arrivalPortal = targets.stream()
+				.filter(object -> HouseScanner.isExitPortal(object.getId()))
+				.min(Comparator.comparingInt(portal -> portal.getLocalLocation().distanceTo(player)))
+				.orElse(null);
+		}
+		int[][] flags = arrivalPortal == null ? null : collisionWithoutDoors(worldView, arrivalPortal.getPlane());
+		if (flags == null)
+		{
+			return null;
+		}
+		// Players arrive just north of it
+		Rectangle portal = area(arrivalPortal);
+		Map<Integer, Integer> measured = new TreeMap<>();
+		int[][] distances = HousePath.distances(flags, new Point(portal.x, portal.y + portal.height));
+		for (TileObject object : targets)
+		{
+			int tiles = object.getPlane() == arrivalPortal.getPlane()
+				? HousePath.distance(flags, distances, area(object)) : -1;
+			measured.merge(object.getId(), tiles, (a, b) -> a < 0 ? b : b < 0 ? a : Integer.valueOf(Math.min(a, b)));
+		}
+		return measured;
 	}
 
 	private static String text(Object value)
@@ -160,6 +272,7 @@ class HouseGuide
 		targets.clear();
 		walls.clear();
 		dummies.clear();
+		arrivalPortal = null;
 	}
 
 	void npcAdded(NPC npc)
@@ -215,6 +328,10 @@ class HouseGuide
 		{
 			walls.remove(object);
 		}
+		if (object == arrivalPortal)
+		{
+			arrivalPortal = null;
+		}
 	}
 
 	/** Removes everything shown. The status is sent to the plugin that asked for them. */
@@ -244,7 +361,7 @@ class HouseGuide
 			return;
 		}
 		// Shown as soon as it appears, but only missing once the whole house has loaded
-		List<TileObject> found = scanner.isOwnHouse() ? findTargets() : Collections.emptyList();
+		List<TileObject> found = scanner.isOwnHouse() ? findTargets(request.target) : Collections.emptyList();
 		if (found.isEmpty())
 		{
 			if (scanner.isSettled() || !scanner.isOwnHouse() && isRuledOut())
@@ -270,12 +387,12 @@ class HouseGuide
 		return house.isFullyScanned() && !request.target.mayBeBuilt(house);
 	}
 
-	private List<TileObject> findTargets()
+	private List<TileObject> findTargets(GuideTarget target)
 	{
 		List<TileObject> found = targets.stream()
-			.filter(object -> request.target.isObject(object.getId()))
+			.filter(object -> target.isObject(object.getId()))
 			.collect(Collectors.toList());
-		if (found.isEmpty() && PortalNexus.destinations(client::getVarbitValue).contains(request.target.getName()))
+		if (found.isEmpty() && nexusHas(target))
 		{
 			found = targets.stream()
 				.filter(object -> HouseTargets.isNexus(object.getId()))
@@ -284,20 +401,26 @@ class HouseGuide
 		return found;
 	}
 
-	private void show(List<TileObject> found)
+	private boolean nexusHas(GuideTarget target)
+	{
+		return PortalNexus.destinations(client::getVarbitValue).contains(target.getName());
+	}
+
+	/** Returns null if the player's tile is unknown. */
+	private Nearest nearest(List<TileObject> found, boolean walk)
 	{
 		WorldView worldView = client.getTopLevelWorldView();
 		LocalPoint player = LocalPoint.fromWorld(worldView, client.getLocalPlayer().getWorldLocation());
 		if (player == null)
 		{
-			return;
+			return null;
 		}
 		Point start = new Point(player.getSceneX(), player.getSceneY());
 
 		TileObject nearest = null;
 		int nearestDistance = Integer.MAX_VALUE;
 		List<Point> tiles = null;
-		int[][] flags = request.type.isPath() ? collisionWithoutDoors(worldView) : null;
+		int[][] flags = walk ? collisionWithoutDoors(worldView, worldView.getPlane()) : null;
 		for (TileObject object : found)
 		{
 			boolean sameFloor = object.getPlane() == worldView.getPlane();
@@ -313,7 +436,19 @@ class HouseGuide
 				tiles = candidate;
 			}
 		}
+		return new Nearest(nearest, tiles);
+	}
 
+	private void show(List<TileObject> found)
+	{
+		Nearest result = nearest(found, request.type.isPath());
+		if (result == null)
+		{
+			return;
+		}
+		WorldView worldView = client.getTopLevelWorldView();
+		TileObject nearest = result.object;
+		List<Point> tiles = result.tiles;
 		arrowObject = request.type.isArrow() ? nearest : null;
 		outlineObject = request.type.isOutline() ? nearest : null;
 		labelObject = nearest;
@@ -326,17 +461,17 @@ class HouseGuide
 	}
 
 	/** Players can open the doors in their own house, so a closed one is no obstacle. */
-	private int[][] collisionWithoutDoors(WorldView worldView)
+	private int[][] collisionWithoutDoors(WorldView worldView, int plane)
 	{
 		CollisionData[] maps = worldView.getCollisionMaps();
-		if (maps == null || maps[worldView.getPlane()] == null)
+		if (maps == null || maps[plane] == null)
 		{
 			return null;
 		}
-		int[][] flags = Arrays.stream(maps[worldView.getPlane()].getFlags()).map(int[]::clone).toArray(int[][]::new);
+		int[][] flags = Arrays.stream(maps[plane].getFlags()).map(int[]::clone).toArray(int[][]::new);
 		for (WallObject wall : walls)
 		{
-			if (wall.getPlane() == worldView.getPlane()
+			if (wall.getPlane() == plane
 				&& Arrays.asList(client.getObjectDefinition(wall.getId()).getActions()).contains("Open"))
 			{
 				LocalPoint tile = wall.getLocalLocation();

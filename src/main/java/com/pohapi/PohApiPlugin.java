@@ -342,9 +342,20 @@ public class PohApiPlugin extends Plugin
 				changed.add(category);
 			}
 		});
+		Map<Integer, Integer> distances = guide.measureFromPortal();
+		boolean moved = distances != null && !distances.equals(house.getPortalDistances());
+		if (moved)
+		{
+			log.debug("Tiles from the exit portal: {}", distances);
+			house.setPortalDistances(distances);
+		}
 		if (!changed.isEmpty())
 		{
 			publish(house, changed);
+		}
+		else if (moved)
+		{
+			store.save(house);
 		}
 	}
 

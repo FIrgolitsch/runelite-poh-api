@@ -28,7 +28,7 @@ public class HouseMessagesTest
 		{
 			scanner.objectAdded(id, 1);
 		}
-		return new HouseData("RELLEKKA", scanner.poll(5));
+		return new HouseData("RELLEKKA", scanner.poll(5), Collections.emptyMap());
 	}
 
 	@Test
@@ -151,5 +151,16 @@ public class HouseMessagesTest
 		house = house();
 		house.getCategories().remove("storage");
 		assertFalse(house.isFullyScanned());
+	}
+
+	@Test
+	public void savesDistancesAndReadsOlderData()
+	{
+		Gson gson = new Gson();
+		HouseData house = new HouseData();
+		house.setPortalDistances(Collections.singletonMap(29228, 7));
+		assertEquals(house, HouseStore.parse(gson, gson.toJson(house)));
+		assertTrue(HouseStore.parse(gson, "{\"houseLocation\":\"RELLEKKA\",\"categories\":{}}").getPortalDistances().isEmpty());
+		assertTrue(HouseStore.parse(gson, "{\"portalDistances\":null}").getPortalDistances().isEmpty());
 	}
 }

@@ -14,9 +14,16 @@ final class HouseTargets
 	{
 	}
 
+	/** Not in the saved data, because every house has one. */
+	private static final String EXIT_PORTAL = "EXIT_PORTAL";
+
 	/** Returns a test for the object IDs of that name, or null if the name does not exist. */
 	static IntPredicate objects(String name)
 	{
+		if (EXIT_PORTAL.equals(name))
+		{
+			return HouseScanner::isExitPortal;
+		}
 		HousePortal portal = HousePortal.fromName(name);
 		if (portal != null)
 		{
@@ -52,7 +59,8 @@ final class HouseTargets
 
 	static boolean isTarget(int objectId)
 	{
-		return HousePortal.fromObjectId(objectId) != null || HouseFurniture.fromObjectId(objectId) != null
+		return HouseScanner.isExitPortal(objectId)
+			|| HousePortal.fromObjectId(objectId) != null || HouseFurniture.fromObjectId(objectId) != null
 			|| Arrays.stream(HouseTransport.values())
 				.flatMapToInt(transport -> Arrays.stream(transport.getObjectIds()))
 				.anyMatch(id -> id == objectId);
@@ -61,6 +69,10 @@ final class HouseTargets
 	/** Returns false if the saved data rules it out. Only meaningful once the house has been scanned. */
 	static boolean mayBeBuilt(String name, HouseData house)
 	{
+		if (EXIT_PORTAL.equals(name))
+		{
+			return true;
+		}
 		for (Map<String, Object> category : house.getCategories().values())
 		{
 			for (Object value : category.values())
