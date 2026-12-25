@@ -354,6 +354,20 @@ public class PohApiPluginEventsTest
 	}
 
 	@Test
+	public void cannotTellWhoseHouseItIsWhenTurnedOnWhileItLoads()
+	{
+		game.moveTo(HOUSE, true);
+		game.state = GameState.LOADING;
+		// It missed the start of the load, so it cannot know whether the house is the player's own
+		turnOn();
+		spawnHouse(ObjectID.POH_PORTAL_TEAK_WEISS);
+		state(GameState.LOGGED_IN);
+		settle();
+		assertEquals(Collections.emptyList(), states());
+		assertEquals("UNKNOWN", currentState());
+	}
+
+	@Test
 	public void stillCannotTellIfThatHouseIsReloaded()
 	{
 		game.moveTo(HOUSE, true);
