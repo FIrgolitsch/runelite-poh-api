@@ -109,14 +109,11 @@ final class GuideTarget
 		return portal == null ? menuText : PortalNexus.menuText(client, portal.nexusValue(destination));
 	}
 
-	/** Returns the text to show above the object, or null. */
-	String label(Client client, int objectId)
-	{
-		return label(client, objectId, true);
-	}
-
 	/**
-	 * @param ownHouse false leaves out nexus keys, which are only known for the player's own nexus
+	 * Returns the text to show above the object, or null.
+	 *
+	 * @param ownHouse false leaves out nexus keys, because the slots they are worked out from are those of the player's
+	 * own nexus
 	 */
 	String label(Client client, int objectId, boolean ownHouse)
 	{
