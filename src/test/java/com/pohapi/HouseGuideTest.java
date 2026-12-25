@@ -197,6 +197,28 @@ public class HouseGuideTest
 	}
 
 	@Test
+	public void requestsActAsIfNotInAHouseAfterReloadingThePlayersOwn()
+	{
+		enter(OWN, ObjectID.POH_PORTAL_TEAK_WEISS);
+		settle();
+		ask("mark", "WEISS", false);
+
+		scanner.sceneLoading(game.tick, true);
+		guide.sceneLoading();
+		currentHouse.lost();
+		add(ObjectID.POH_EXIT_PORTAL, FakeClient.ARRIVAL);
+		add(ObjectID.POH_PORTAL_TEAK_WEISS, FakeClient.ARRIVAL + 5);
+		settle();
+		assertEquals(Arrays.asList("shown", "cleared"), statuses);
+
+		ask("mark", "WEISS", false);
+		ask("mark", "WEISS", true);
+		settle();
+		assertEquals(Arrays.asList("shown", "cleared", "waiting", "cleared", "waiting"), statuses);
+		assertEquals("unknown", distanceInVisited("WEISS"));
+	}
+
+	@Test
 	public void visitedHouseLacksSomethingOnlyOnceItHasLoaded()
 	{
 		enter(OTHER);
