@@ -5,11 +5,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.Player;
 import net.runelite.api.TileObject;
 import net.runelite.api.events.DecorativeObjectDespawned;
 import net.runelite.api.events.DecorativeObjectSpawned;
@@ -50,6 +52,12 @@ public class PohApiPlugin extends Plugin
 	/** Leaves time to scan the house first, for players who log in inside it. */
 	private static final int REMINDER_TICKS = 10;
 
+	/**
+	 * Tiles from a town's house portal within which the player is taken to have entered a house through it,
+	 * or through the advertisement board beside it. Group ironmen can also teleport to a house from anywhere.
+	 */
+	private static final int PORTAL_RANGE = 10;
+
 	@Inject
 	private Client client;
 
@@ -78,6 +86,9 @@ public class PohApiPlugin extends Plugin
 	private HouseGuide guide;
 
 	@Inject
+	private CurrentHouse currentHouse;
+
+	@Inject
 	private HouseGuideOverlay guideOverlay;
 
 	@Inject
@@ -86,6 +97,8 @@ public class PohApiPlugin extends Plugin
 	private boolean checkLocation;
 	private boolean checkNexus;
 	private int ticksSinceLogin;
+	/** The town's house portal in this scene, or null. */
+	private TileObject townPortal;
 
 	@Override
 	protected void startUp()
@@ -106,6 +119,8 @@ public class PohApiPlugin extends Plugin
 		scanner.reset();
 		clientThread.invoke(() ->
 		{
+			townPortal = null;
+			send(currentHouse.lost());
 			guide.stop("cleared");
 			guide.sceneLoading();
 			menuOverlay.findRow();
@@ -120,10 +135,14 @@ public class PohApiPlugin extends Plugin
 		{
 			scanner.sceneLoading(client.getTickCount());
 			guide.sceneLoading();
+			send(currentHouse.left(townBesidePlayer()));
+			townPortal = null;
 		}
 		else if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING)
 		{
 			scanner.reset();
+			townPortal = null;
+			send(currentHouse.left(null));
 			checkLocation = true;
 			checkNexus = true;
 			if (state == GameState.LOGIN_SCREEN)
@@ -217,6 +236,7 @@ public class PohApiPlugin extends Plugin
 		{
 			// The game adds the rows after this event
 			clientThread.invokeLater(menuOverlay::findRow);
+			clientThread.invokeLater(this::readVisitedNexus);
 		}
 	}
 
@@ -242,6 +262,14 @@ public class PohApiPlugin extends Plugin
 		if (scanned != null)
 		{
 			updateHouse(scanned);
+			// After the house is saved, so that it can be asked for
+			send(currentHouse.own());
+		}
+
+		Map<String, Map<String, Object>> visited = scanner.pollVisited(client.getTickCount());
+		if (visited != null)
+		{
+			send(currentHouse.visited(visited));
 		}
 
 		if (checkNexus)
@@ -252,6 +280,7 @@ public class PohApiPlugin extends Plugin
 
 		guide.tick();
 		menuOverlay.findRow();
+		readVisitedNexus();
 
 		if (ticksSinceLogin < REMINDER_TICKS && ++ticksSinceLogin == REMINDER_TICKS)
 		{
@@ -264,6 +293,11 @@ public class PohApiPlugin extends Plugin
 	{
 		if (!HouseMessages.NAMESPACE.equals(message.getNamespace()))
 		{
+			return;
+		}
+		if ("get-current-house".equals(message.getName()))
+		{
+			eventBus.post(currentHouse.reply(message.getData().get("requestId")));
 			return;
 		}
 		PluginMessage reply = HouseMessages.reply(message, store.load());
@@ -280,6 +314,10 @@ public class PohApiPlugin extends Plugin
 	{
 		if (object.getWorldView().isTopLevel())
 		{
+			if (HouseLocation.fromPortal(object.getId()) != null)
+			{
+				townPortal = object;
+			}
 			scanner.objectAdded(object.getId(), client.getTickCount());
 			guide.objectAdded(object);
 		}
@@ -374,13 +412,47 @@ public class PohApiPlugin extends Plugin
 		}
 	}
 
+	/** The nexus slots are not known to hold the owner's destinations, but the menu lists them. */
+	private void readVisitedNexus()
+	{
+		if (!scanner.isInOtherHouse())
+		{
+			return;
+		}
+		Set<String> rows = TeleportMenu.NEXUS.rowTexts(client);
+		if (!rows.isEmpty())
+		{
+			send(currentHouse.nexusListed(PortalNexus.listed(rows, value -> PortalNexus.menuText(client, value))));
+		}
+	}
+
+	/** Returns the town of the house portal the player is standing at, or null. */
+	private HouseLocation townBesidePlayer()
+	{
+		Player player = client.getLocalPlayer();
+		if (townPortal == null || player == null
+			|| townPortal.getWorldLocation().distanceTo(player.getWorldLocation()) > PORTAL_RANGE)
+		{
+			return null;
+		}
+		return HouseLocation.fromPortal(townPortal.getId());
+	}
+
+	private void send(PluginMessage message)
+	{
+		if (message != null)
+		{
+			eventBus.post(message);
+		}
+	}
+
 	private boolean putNexusDestinations(Map<String, Object> teleports)
 	{
 		// The slots may keep their values after the nexus is removed
 		boolean built = !"NONE".equals(teleports.get(HouseFurniture.Type.PORTAL_NEXUS.getKey()));
 		List<String> destinations = built
 			? PortalNexus.destinations(client::getVarbitValue) : Collections.emptyList();
-		return !destinations.equals(teleports.put("portalNexusDestinations", destinations));
+		return !destinations.equals(teleports.put(PortalNexus.DESTINATIONS_KEY, destinations));
 	}
 
 	private void publish(HouseData house, List<String> changedCategories)

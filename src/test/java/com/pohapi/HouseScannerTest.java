@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -55,6 +56,35 @@ public class HouseScannerTest
 	{
 		load(10, false, ObjectID.POH_PORTAL_TEAK_FALADOR);
 		assertNull(scanner.poll(20));
+	}
+
+	@Test
+	public void scansHouseWithoutKeyChangeAsVisited()
+	{
+		load(10, false, ObjectID.POH_PORTAL_TEAK_FALADOR);
+		assertNull(scanner.pollVisited(11));
+		assertEquals(Collections.singletonList("FALADOR"), scanner.pollVisited(12).get("teleports").get("portals"));
+		assertNull(scanner.pollVisited(13));
+
+		scanner.objectAdded(ObjectID.POH_FAIRY_RING, 20);
+		assertEquals(true, scanner.pollVisited(22).get("teleports").get("fairyRing"));
+		assertFalse(scanner.isSettled());
+	}
+
+	@Test
+	public void ownHouseIsNeverVisited()
+	{
+		load(10, true, ObjectID.POH_PORTAL_TEAK_LUMBRIDGE);
+		assertNull(scanner.pollVisited(12));
+		assertNotNull(scanner.poll(12));
+	}
+
+	@Test
+	public void sceneWithoutExitPortalIsNotAVisitedHouse()
+	{
+		scanner.sceneLoading(10);
+		scanner.objectAdded(ObjectID.POH_PORTAL_TEAK_WEISS, 10);
+		assertNull(scanner.pollVisited(20));
 	}
 
 	@Test

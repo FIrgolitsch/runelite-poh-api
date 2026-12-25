@@ -32,7 +32,8 @@ public class ApiConsumerTestPlugin extends Plugin
 {
 	private static final Logger log = LoggerFactory.getLogger(ApiConsumerTestPlugin.class);
 	private static final String[] REQUESTS = {
-		"get-house-location", "get-teleports", "get-utilities", "get-skilling", "get-storage", "get-all"
+		"get-house-location", "get-teleports", "get-utilities", "get-skilling", "get-storage", "get-all",
+		"get-current-house"
 	};
 
 	private static final Map<String, String> GUIDES = Map.of(

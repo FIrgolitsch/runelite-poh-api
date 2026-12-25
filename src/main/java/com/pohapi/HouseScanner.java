@@ -16,7 +16,7 @@ import net.runelite.api.gameval.ObjectID;
  * <p>
  * The game sends a new POH_HOUSE_KEY in the same tick as, and just before, the player's own house loads.
  * It does not for someone else's house, where the old key simply lingers. So only a key that changed
- * as the scene loaded proves ownership; its value means nothing.
+ * as the scene loaded proves ownership; its value means nothing. A house without that proof is treated as visited.
  */
 @Singleton
 class HouseScanner
@@ -59,7 +59,7 @@ class HouseScanner
 		attachedDummy = null;
 		ownHouse = keyChangedTick == tick;
 		keyChangedTick = NEVER;
-		pending = ownHouse;
+		pending = true;
 		lastChangeTick = tick;
 	}
 
@@ -92,7 +92,7 @@ class HouseScanner
 
 	private void changed(int tick)
 	{
-		pending = ownHouse;
+		pending = true;
 		lastChangeTick = tick;
 	}
 
@@ -117,6 +117,17 @@ class HouseScanner
 	 * Returns what is built by category key, once after the player's own house has loaded or changed, otherwise null.
 	 */
 	Map<String, Map<String, Object>> poll(int tick)
+	{
+		return ownHouse ? scan(tick) : null;
+	}
+
+	/** The same for a house that is not known to be the player's own. Nothing from it may be saved. */
+	Map<String, Map<String, Object>> pollVisited(int tick)
+	{
+		return ownHouse ? null : scan(tick);
+	}
+
+	private Map<String, Map<String, Object>> scan(int tick)
 	{
 		if (!pending || tick - lastChangeTick < SETTLE_TICKS || !has(EXIT_PORTALS))
 		{

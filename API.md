@@ -1,6 +1,7 @@
 # POH API
 
-Lets any RuneLite plugin read what is built in the player's own house, using `PluginMessage`.
+Lets any RuneLite plugin read what is built in the player's own house, and in a [house they visit](#visited-houses),
+using `PluginMessage`.
 You do not need a dependency on this plugin.
 
 - **Namespace:** `poh-api`
@@ -17,6 +18,7 @@ You do not need a dependency on this plugin.
 | `get-skilling` | `skilling` | `available`, `skilling` |
 | `get-storage` | `storage` | `available`, `storage` |
 | `get-all` | `all-data` | `available`, and every data field that is known |
+| `get-current-house` | `current-house` | `state`, `visitedHouse`. See [Visited houses](#visited-houses) |
 
 - `available` is `false` when nothing has been detected for this account yet. The data field is then missing.
 - With `get-all`, check each field separately: the house location is often known before the first house visit.
@@ -31,6 +33,47 @@ You do not need a dependency on this plugin.
 - `houseLocation`, `teleports`, `utilities`, `skilling` and `storage`: everything currently known, not only what changed
 
 Data is kept per account, so send a new request after the player switches account.
+
+## Visited houses
+
+While the player is in someone else's house, what is built there is available as well. It is never part of the messages
+above, which are always about the player's own house, and it is never saved.
+
+Send `get-current-house`, with an optional `requestId`. The reply is `current-house`. `current-house-updated` is sent
+with the same data, without a `requestId`, whenever it changes: when a house has loaded, when the player leaves it, and
+when more is known about a visited house or it changes.
+
+| Key | Type | Value |
+|---|---|---|
+| `state` | `String` | `NONE`, `OWN`, `OTHER` or `UNKNOWN`, see below |
+| `visitedHouse` | `Map` | Only with `OTHER`: what is built there |
+
+| `state` | Meaning |
+|---|---|
+| `NONE` | The player is not in a house, or it is still loading |
+| `OWN` | The player is in their own house, and its data has been saved |
+| `OTHER` | The player is in someone else's house, and it has been scanned |
+| `UNKNOWN` | POH API was turned on while the player was logged in, and no scene has loaded since |
+
+`visitedHouse` has `teleports`, `utilities`, `skilling` and `storage`, in the format of [Data](#data), and:
+
+| Key | Type | Value |
+|---|---|---|
+| `houseLocation` | `String` | The town of that house, which is where its exit portal leads. Missing if not known |
+| `teleports.portalNexusDestinationsKnown` | `Boolean` | False until the player has opened the nexus menu there. True if there is no nexus |
+
+- `teleports.portalNexusDestinations` is only there once known, and is then what the menu lists.
+- The game does not tell where a visited house is. `houseLocation` is the town of the house portal the player was
+  standing at when the house loaded, so it is missing if they got there another way, such as a group ironman teleport.
+- Everything is forgotten when the player leaves.
+- A house counts as the player's own only if the game says so while it loads. Any other house is `OTHER`, so if that
+  sign is ever missed, this can be the player's own house.
+- Arrows, outlines, paths and distances do not look at a visited house. While visiting, they behave as anywhere else
+  away from home.
+
+```java
+eventBus.post(new PluginMessage("poh-api", "get-current-house", Map.of("requestId", "my-plugin")));
+```
 
 ## Arrows, outlines and paths
 
