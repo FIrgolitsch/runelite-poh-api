@@ -214,7 +214,7 @@ public class ApiConsumerTestPlugin extends Plugin
 
 	/**
 	 * What the chat says when the house state changes. The reply to a request says nothing, as it is asked for often
-	 * and would repeat the line. A long line is split, because the game cuts long messages off.
+	 * and would repeat the line. A long line is split as a precaution, in case the chat cuts it.
 	 */
 	static List<String> houseLines(PluginMessage message)
 	{

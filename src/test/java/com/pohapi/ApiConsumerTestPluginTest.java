@@ -63,7 +63,7 @@ public class ApiConsumerTestPluginTest
 	}
 
 	@Test
-	public void splitsALineTheGameWouldCutOff()
+	public void splitsALongLine()
 	{
 		List<String> portals = Arrays.stream(HousePortal.values()).map(Enum::name).collect(Collectors.toList());
 
