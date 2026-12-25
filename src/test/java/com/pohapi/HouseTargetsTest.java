@@ -46,7 +46,8 @@ public class HouseTargetsTest
 	{
 		HouseScanner scanner = new HouseScanner();
 		scanner.houseKeyChanged(1);
-		scanner.sceneLoading(1, false);
+		scanner.sceneLoading(1);
+		scanner.sceneLoaded(false);
 		for (int id : new int[]{ObjectID.POH_EXIT_PORTAL, ObjectID.POH_PORTAL_TEAK_WEISS,
 			ObjectID.POH_JEWELLERY_BOX_3, ObjectID.POH_FAIRY_RING})
 		{
@@ -70,7 +71,8 @@ public class HouseTargetsTest
 	{
 		HouseScanner scanner = new HouseScanner();
 		scanner.houseKeyChanged(1);
-		scanner.sceneLoading(1, false);
+		scanner.sceneLoading(1);
+		scanner.sceneLoaded(false);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, 1);
 		scanner.objectAdded(ObjectID.POH_COMBAT_DUMMY, 1);
 		assertEquals("COMBAT_DUMMY", scanner.poll(5).get("utilities").get("combatDummy"));
@@ -98,7 +100,8 @@ public class HouseTargetsTest
 
 		// Leave the house
 		scanner.npcAdded(NpcID.POH_COMBAT_DUMMY_NPC, 60);
-		scanner.sceneLoading(61, false);
+		scanner.sceneLoading(61);
+		scanner.sceneLoaded(false);
 		assertNull(scanner.getAttachedDummy());
 	}
 
@@ -107,7 +110,8 @@ public class HouseTargetsTest
 	{
 		HouseScanner scanner = new HouseScanner();
 		scanner.houseKeyChanged(1);
-		scanner.sceneLoading(1, false);
+		scanner.sceneLoading(1);
+		scanner.sceneLoaded(false);
 		for (int id : new int[]{ObjectID.POH_EXIT_PORTAL, ObjectID.POH_MOUNTED_CRAFTING_CAPE_TRIM,
 			ObjectID.POH_MOUNTED_CRAFTING_CAPE, ObjectID.POH_MOUNTED_MAX_CAPE_ARDY})
 		{

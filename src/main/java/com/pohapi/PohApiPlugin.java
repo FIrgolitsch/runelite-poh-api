@@ -103,7 +103,7 @@ public class PohApiPlugin extends Plugin
 	private TileObject townPortal;
 	/** The town of that portal if the player was near it at the last game tick, or null. */
 	private HouseLocation nearbyTown;
-	/** South-west corner of this scene if it is an instance, or null. */
+	/** South-west corner of the scene the player was last logged in to, if it is an instance, or null. */
 	private WorldPoint instanceBase;
 
 	@Override
@@ -144,13 +144,21 @@ public class PohApiPlugin extends Plugin
 		GameState state = event.getGameState();
 		if (state == GameState.LOADING)
 		{
-			WorldPoint base = currentInstanceBase();
-			scanner.sceneLoading(client.getTickCount(), base != null && base.equals(instanceBase));
-			instanceBase = base;
+			scanner.sceneLoading(client.getTickCount());
 			guide.sceneLoading();
-			send(scanner.isOwnerKnown() ? currentHouse.left(nearbyTown) : currentHouse.lost());
+			send(currentHouse.left(nearbyTown));
 			townPortal = null;
 			nearbyTown = null;
+		}
+		else if (state == GameState.LOGGED_IN)
+		{
+			// Not at LOADING, when the client may still have the base of the old scene
+			WorldPoint base = currentInstanceBase();
+			if (scanner.isLoading())
+			{
+				sceneLoaded(base);
+			}
+			instanceBase = base;
 		}
 		else if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING)
 		{
@@ -166,6 +174,20 @@ public class PohApiPlugin extends Plugin
 				guide.stop("cleared");
 				ticksSinceLogin = 0;
 			}
+		}
+	}
+
+	private void sceneLoaded(WorldPoint base)
+	{
+		scanner.sceneLoaded(base != null && base.equals(instanceBase));
+		if (base != null)
+		{
+			log.debug("Instance at {}, was at {}: own house {}, owner known {}",
+				base, instanceBase, scanner.isOwnHouse(), scanner.isOwnerKnown());
+		}
+		if (!scanner.isOwnerKnown())
+		{
+			send(currentHouse.lost());
 		}
 	}
 

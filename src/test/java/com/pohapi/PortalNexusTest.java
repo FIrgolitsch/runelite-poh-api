@@ -64,15 +64,18 @@ public class PortalNexusTest
 		assertFalse(scanner.isInOtherHouse());
 
 		scanner.houseKeyChanged(1);
-		scanner.sceneLoading(1, false);
+		scanner.sceneLoading(1);
+		scanner.sceneLoaded(false);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, 1);
 		assertFalse(scanner.isInOtherHouse());
 
-		scanner.sceneLoading(9, false);
+		scanner.sceneLoading(9);
+		scanner.sceneLoaded(false);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, 9);
 		assertTrue(scanner.isInOtherHouse());
 
-		scanner.sceneLoading(20, false);
+		scanner.sceneLoading(20);
+		scanner.sceneLoaded(false);
 		assertFalse(scanner.isInOtherHouse());
 	}
 }

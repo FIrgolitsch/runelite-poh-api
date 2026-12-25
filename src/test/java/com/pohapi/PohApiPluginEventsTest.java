@@ -49,6 +49,8 @@ public class PohApiPluginEventsTest
 	});
 	private final List<PluginMessage> sent = new ArrayList<>();
 	private PohApiPlugin plugin;
+	/** Whether the client already has the new scene's base when it posts LOADING. Not so for a house from the server. */
+	private boolean newBaseAtLoading;
 
 	@Before
 	public void createPlugin()
@@ -116,8 +118,12 @@ public class PohApiPluginEventsTest
 
 	private void load(int baseX, boolean instance)
 	{
-		game.moveTo(baseX, instance);
+		if (newBaseAtLoading)
+		{
+			game.moveTo(baseX, instance);
+		}
 		state(GameState.LOADING);
+		game.moveTo(baseX, instance);
 		state(GameState.LOGGED_IN);
 	}
 
@@ -343,7 +349,7 @@ public class PohApiPluginEventsTest
 		tick(1);
 		reload();
 		tick(5);
-		assertEquals(Collections.emptyList(), states());
+		assertEquals(Arrays.asList("NONE", "UNKNOWN"), states());
 		assertEquals("UNKNOWN", currentState());
 	}
 
@@ -358,14 +364,62 @@ public class PohApiPluginEventsTest
 
 		reload(ObjectID.POH_PORTAL_TEAK_WEISS, ObjectID.POH_PORTAL_TEAK_FALADOR);
 		tick(5);
-		assertEquals(Arrays.asList("NONE", "OWN", "UNKNOWN"), states());
+		assertEquals(Arrays.asList("NONE", "OWN", "NONE", "UNKNOWN"), states());
 		assertEquals(saves, store.saves);
 		assertEquals(Collections.singletonList("waiting"), guideStatuses());
 
 		load(TOWN, false);
 		enterOwn(HOUSE);
 		settle();
-		assertEquals(Arrays.asList("NONE", "OWN", "UNKNOWN", "NONE", "OWN"), states());
+		assertEquals(Arrays.asList("NONE", "OWN", "NONE", "UNKNOWN", "NONE", "OWN"), states());
+	}
+
+	@Test
+	public void neverCallsThePlayersReloadedHouseVisited()
+	{
+		reloadAfterBuildingModeThenVisit();
+	}
+
+	@Test
+	public void neverCallsItVisitedIfTheClientHasTheNewBaseWhenLoading()
+	{
+		newBaseAtLoading = true;
+		reloadAfterBuildingModeThenVisit();
+	}
+
+	/** Building mode on and off and two reloads by other plugins at home, then someone else's house. */
+	private void reloadAfterBuildingModeThenVisit()
+	{
+		turnOn();
+		enterOwn(HOUSE, ObjectID.POH_PORTAL_TEAK_WEISS);
+		settle();
+		// Building mode loads the house again, with a new key and here as another instance
+		enterOwn(NEXT_HOUSE, ObjectID.POH_PORTAL_TEAK_WEISS);
+		settle();
+		enterOwn(HOUSE, ObjectID.POH_PORTAL_TEAK_WEISS);
+		settle();
+		// Reconnecting loads no scene
+		state(GameState.CONNECTION_LOST);
+		state(GameState.LOGGED_IN);
+		int saves = store.saves;
+
+		reload(ObjectID.POH_PORTAL_TEAK_WEISS);
+		settle();
+		reload(ObjectID.POH_PORTAL_TEAK_WEISS);
+		settle();
+		assertEquals(Arrays.asList("NONE", "OWN", "NONE", "OWN", "NONE", "OWN", "NONE", "UNKNOWN", "NONE", "UNKNOWN"),
+			states());
+		assertEquals(saves, store.saves);
+
+		sent.clear();
+		load(TOWN, false);
+		enterOwn(HOUSE);
+		settle();
+		enterOther(NEXT_HOUSE);
+		settle();
+		reload();
+		settle();
+		assertEquals(Arrays.asList("NONE", "OWN", "NONE", "OTHER", "NONE", "OTHER"), states());
 	}
 
 	@Test
@@ -429,6 +483,7 @@ public class PohApiPluginEventsTest
 		spawn(ObjectID.POH_KOUREND_PORTAL, 10);
 		tick(1);
 		// The player may already be in the next scene when it starts loading
+		newBaseAtLoading = true;
 		enterOther(HOUSE);
 		settle();
 		assertEquals("HOSIDIUS", visitedHouse().get("houseLocation"));

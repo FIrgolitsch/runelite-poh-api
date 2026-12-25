@@ -19,7 +19,8 @@ public class CurrentHouseTest
 
 	private void enter(int tick, int... objects)
 	{
-		scanner.sceneLoading(tick, false);
+		scanner.sceneLoading(tick);
+		scanner.sceneLoaded(false);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, tick);
 		for (int id : objects)
 		{

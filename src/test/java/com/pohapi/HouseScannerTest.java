@@ -23,7 +23,8 @@ public class HouseScannerTest
 		{
 			scanner.houseKeyChanged(tick);
 		}
-		scanner.sceneLoading(tick, false);
+		scanner.sceneLoading(tick);
+		scanner.sceneLoaded(false);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, tick);
 		for (int id : objects)
 		{
@@ -34,7 +35,8 @@ public class HouseScannerTest
 	/** Another plugin applies its settings, for which the same scene is loaded again. */
 	private void reload(int tick)
 	{
-		scanner.sceneLoading(tick, true);
+		scanner.sceneLoading(tick);
+		scanner.sceneLoaded(true);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, tick);
 	}
 
@@ -139,7 +141,8 @@ public class HouseScannerTest
 	@Test
 	public void sceneWithoutExitPortalIsNotAVisitedHouse()
 	{
-		scanner.sceneLoading(10, false);
+		scanner.sceneLoading(10);
+		scanner.sceneLoaded(false);
 		scanner.objectAdded(ObjectID.POH_PORTAL_TEAK_WEISS, 10);
 		assertNull(scanner.pollVisited(20));
 	}
@@ -217,7 +220,8 @@ public class HouseScannerTest
 	public void ignoresOwnKeyWithoutHouse()
 	{
 		scanner.houseKeyChanged(10);
-		scanner.sceneLoading(10, false);
+		scanner.sceneLoading(10);
+		scanner.sceneLoaded(false);
 		scanner.objectAdded(ObjectID.POH_PORTAL_TEAK_WEISS, 10);
 		assertNull(scanner.poll(20));
 	}
@@ -319,12 +323,14 @@ public class HouseScannerTest
 	public void acceptsTheAnnihilationExitPortal()
 	{
 		HouseScanner scanner = new HouseScanner();
-		scanner.sceneLoading(1, false);
+		scanner.sceneLoading(1);
+		scanner.sceneLoaded(false);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL_WILDERNESS, 1);
 		assertTrue(scanner.isInOtherHouse());
 
 		scanner.houseKeyChanged(5);
-		scanner.sceneLoading(5, false);
+		scanner.sceneLoading(5);
+		scanner.sceneLoaded(false);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL_WILDERNESS, 5);
 		assertNotNull(scanner.poll(9));
 	}

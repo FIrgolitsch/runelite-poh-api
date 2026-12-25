@@ -41,6 +41,9 @@ class HouseScanner
 	@Getter
 	private boolean ownerKnown;
 	private boolean pending;
+	/** True from sceneLoading until sceneLoaded. */
+	@Getter
+	private boolean loading;
 
 	/** The combat dummy that is an NPC now, or null. It stays built when the player walks away and the NPC despawns. */
 	@Getter
@@ -54,6 +57,7 @@ class HouseScanner
 		ownHouse = false;
 		ownerKnown = false;
 		pending = false;
+		loading = false;
 	}
 
 	void houseKeyChanged(int tick)
@@ -61,16 +65,29 @@ class HouseScanner
 		keyChangedTick = tick;
 	}
 
-	/** @param sameInstance the scene is the instance that was there before, so the player may not have gone anywhere */
-	void sceneLoading(int tick, boolean sameInstance)
+	/** The scene is being replaced. Until sceneLoaded, the next one may be the same instance again. */
+	void sceneLoading(int tick)
 	{
 		objects.clear();
 		attachedDummy = null;
 		boolean proven = keyChangedTick == tick;
-		ownerKnown = proven || !sameInstance || ownerKnown && !ownHouse;
+		ownerKnown = proven || ownerKnown && !ownHouse;
 		ownHouse = proven;
 		keyChangedTick = NEVER;
+		loading = true;
 		changed(tick);
+	}
+
+	/** @param sameInstance the new scene is the instance that was there before, so the player may not have gone anywhere */
+	void sceneLoaded(boolean sameInstance)
+	{
+		loading = false;
+		if (!ownerKnown && !sameInstance)
+		{
+			ownerKnown = true;
+			// Its objects were added while it still could not tell
+			pending = true;
+		}
 	}
 
 	/** Attaching replaces the object, just after the NPC spawns. */

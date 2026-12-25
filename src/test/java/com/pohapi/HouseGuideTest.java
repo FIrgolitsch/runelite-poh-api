@@ -68,7 +68,8 @@ public class HouseGuideTest
 		{
 			scanner.houseKeyChanged(game.tick);
 		}
-		scanner.sceneLoading(game.tick, false);
+		scanner.sceneLoading(game.tick);
+		scanner.sceneLoaded(false);
 		guide.sceneLoading();
 		currentHouse.left(null);
 	}
@@ -203,7 +204,8 @@ public class HouseGuideTest
 		settle();
 		ask("mark", "WEISS", false);
 
-		scanner.sceneLoading(game.tick, true);
+		scanner.sceneLoading(game.tick);
+		scanner.sceneLoaded(true);
 		guide.sceneLoading();
 		currentHouse.lost();
 		add(ObjectID.POH_EXIT_PORTAL, FakeClient.ARRIVAL);
