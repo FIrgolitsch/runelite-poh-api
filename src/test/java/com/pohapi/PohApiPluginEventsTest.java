@@ -428,6 +428,7 @@ public class PohApiPluginEventsTest
 		// Reconnecting loads no scene
 		state(GameState.CONNECTION_LOST);
 		state(GameState.LOGGED_IN);
+		assertEquals(Arrays.asList("NONE", "OWN", "NONE", "OWN", "NONE", "OWN"), states());
 		int saves = store.saves;
 
 		reload(ObjectID.POH_PORTAL_TEAK_WEISS);
