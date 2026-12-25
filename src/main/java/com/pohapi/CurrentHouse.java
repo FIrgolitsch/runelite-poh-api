@@ -26,7 +26,7 @@ class CurrentHouse
 		OWN,
 		/** In a house that is not known to be the player's own. */
 		OTHER,
-		/** No scene has loaded since the plugin was turned on, so it cannot tell. */
+		/** It cannot tell. The plugin was just turned on or is turned off, or the player's own house was reloaded. */
 		UNKNOWN
 	}
 
@@ -57,7 +57,7 @@ class CurrentHouse
 		return replace(new Snapshot(State.NONE, null, null));
 	}
 
-	/** The plugin stops following the player. */
+	/** It can no longer tell whose house this is, or the plugin stops following the player. */
 	PluginMessage lost()
 	{
 		entrance = null;

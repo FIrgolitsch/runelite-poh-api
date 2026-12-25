@@ -13,6 +13,8 @@ import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Player;
 import net.runelite.api.TileObject;
+import net.runelite.api.WorldView;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.DecorativeObjectDespawned;
 import net.runelite.api.events.DecorativeObjectSpawned;
 import net.runelite.api.events.GameObjectDespawned;
@@ -99,6 +101,8 @@ public class PohApiPlugin extends Plugin
 	private int ticksSinceLogin;
 	/** The town's house portal in this scene, or null. */
 	private TileObject townPortal;
+	/** South-west corner of this scene if it is an instance, or null. */
+	private WorldPoint instanceBase;
 
 	@Override
 	protected void startUp()
@@ -109,6 +113,10 @@ public class PohApiPlugin extends Plugin
 		ticksSinceLogin = 0;
 		overlayManager.add(guideOverlay);
 		overlayManager.add(menuOverlay);
+		clientThread.invoke(() ->
+		{
+			instanceBase = client.getGameState() == GameState.LOGGED_IN ? currentInstanceBase() : null;
+		});
 	}
 
 	@Override
@@ -133,15 +141,18 @@ public class PohApiPlugin extends Plugin
 		GameState state = event.getGameState();
 		if (state == GameState.LOADING)
 		{
-			scanner.sceneLoading(client.getTickCount());
+			WorldPoint base = currentInstanceBase();
+			scanner.sceneLoading(client.getTickCount(), base != null && base.equals(instanceBase));
+			instanceBase = base;
 			guide.sceneLoading();
-			send(currentHouse.left(townBesidePlayer()));
+			send(scanner.isOwnerKnown() ? currentHouse.left(townBesidePlayer()) : currentHouse.lost());
 			townPortal = null;
 		}
 		else if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING)
 		{
 			scanner.reset();
 			townPortal = null;
+			instanceBase = null;
 			send(currentHouse.left(null));
 			checkLocation = true;
 			checkNexus = true;
@@ -424,6 +435,14 @@ public class PohApiPlugin extends Plugin
 		{
 			send(currentHouse.nexusListed(PortalNexus.listed(rows, value -> PortalNexus.menuText(client, value))));
 		}
+	}
+
+	/** Returns the south-west corner of the scene if it is an instance, as houses are, or null. */
+	private WorldPoint currentInstanceBase()
+	{
+		WorldView worldView = client.getTopLevelWorldView();
+		return worldView == null || !worldView.isInstance() ? null
+			: new WorldPoint(worldView.getBaseX(), worldView.getBaseY(), 0);
 	}
 
 	/** Returns the town of the house portal the player is standing at, or null. */

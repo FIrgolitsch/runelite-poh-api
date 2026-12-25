@@ -23,12 +23,19 @@ public class HouseScannerTest
 		{
 			scanner.houseKeyChanged(tick);
 		}
-		scanner.sceneLoading(tick);
+		scanner.sceneLoading(tick, false);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, tick);
 		for (int id : objects)
 		{
 			scanner.objectAdded(id, tick);
 		}
+	}
+
+	/** Another plugin applies its settings, for which the same scene is loaded again. */
+	private void reload(int tick)
+	{
+		scanner.sceneLoading(tick, true);
+		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, tick);
 	}
 
 	private Object scan(int tick, String category, String key)
@@ -98,9 +105,41 @@ public class HouseScannerTest
 	}
 
 	@Test
+	public void cannotTellWhoseHouseItIsAfterReloadingThePlayersOwn()
+	{
+		load(10, true);
+		scanner.poll(12);
+		for (int tick : new int[]{20, 30})
+		{
+			reload(tick);
+			assertFalse(scanner.isOwnerKnown());
+			assertNull(scanner.poll(tick + 5));
+			assertNull(scanner.pollVisited(tick + 5));
+			assertFalse(scanner.isSettled());
+			assertFalse(scanner.isInOtherHouse());
+			assertTrue(scanner.isInUnprovenHouse());
+		}
+
+		scanner.houseKeyChanged(40);
+		reload(40);
+		assertTrue(scanner.isOwnerKnown());
+		assertNotNull(scanner.poll(42));
+	}
+
+	@Test
+	public void visitedHouseIsStillVisitedAfterReloadingIt()
+	{
+		load(10, false);
+		reload(20);
+		assertTrue(scanner.isOwnerKnown());
+		assertNotNull(scanner.pollVisited(22));
+		assertNull(scanner.poll(22));
+	}
+
+	@Test
 	public void sceneWithoutExitPortalIsNotAVisitedHouse()
 	{
-		scanner.sceneLoading(10);
+		scanner.sceneLoading(10, false);
 		scanner.objectAdded(ObjectID.POH_PORTAL_TEAK_WEISS, 10);
 		assertNull(scanner.pollVisited(20));
 	}
@@ -178,7 +217,7 @@ public class HouseScannerTest
 	public void ignoresOwnKeyWithoutHouse()
 	{
 		scanner.houseKeyChanged(10);
-		scanner.sceneLoading(10);
+		scanner.sceneLoading(10, false);
 		scanner.objectAdded(ObjectID.POH_PORTAL_TEAK_WEISS, 10);
 		assertNull(scanner.poll(20));
 	}
@@ -280,12 +319,12 @@ public class HouseScannerTest
 	public void acceptsTheAnnihilationExitPortal()
 	{
 		HouseScanner scanner = new HouseScanner();
-		scanner.sceneLoading(1);
+		scanner.sceneLoading(1, false);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL_WILDERNESS, 1);
 		assertTrue(scanner.isInOtherHouse());
 
 		scanner.houseKeyChanged(5);
-		scanner.sceneLoading(5);
+		scanner.sceneLoading(5, false);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL_WILDERNESS, 5);
 		assertNotNull(scanner.poll(9));
 	}

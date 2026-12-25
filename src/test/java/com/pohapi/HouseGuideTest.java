@@ -68,7 +68,7 @@ public class HouseGuideTest
 		{
 			scanner.houseKeyChanged(game.tick);
 		}
-		scanner.sceneLoading(game.tick);
+		scanner.sceneLoading(game.tick, false);
 		guide.sceneLoading();
 		currentHouse.left(null);
 	}

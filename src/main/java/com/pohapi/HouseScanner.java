@@ -16,8 +16,11 @@ import net.runelite.api.gameval.ObjectID;
  * <p>
  * The game sends a new POH_HOUSE_KEY in the same tick as, and just before, the player's own house loads.
  * It does not for someone else's house, where the old key simply lingers. So only a key that changed
- * as the scene loaded proves ownership; its value means nothing. A house without that proof is treated as visited,
- * unless it was already there when the plugin was turned on: the client then only replays its objects.
+ * as the scene loaded proves ownership; its value means nothing. A house without that proof is treated as visited.
+ * <p>
+ * There are two cases in which it cannot tell. When the plugin is turned on, the client only replays the objects that
+ * are there. And other plugins reload the scene to apply their settings, without a new key. After the player's own
+ * house that proves nothing, and it is not assumed to be the same house, as what is found there would be saved.
  */
 @Singleton
 class HouseScanner
@@ -35,6 +38,7 @@ class HouseScanner
 	private int lastChangeTick;
 	private boolean ownHouse;
 	/** False if it cannot tell whose house this is. See the class comment. */
+	@Getter
 	private boolean ownerKnown;
 	private boolean pending;
 
@@ -57,12 +61,14 @@ class HouseScanner
 		keyChangedTick = tick;
 	}
 
-	void sceneLoading(int tick)
+	/** @param sameInstance the scene is the instance that was there before, so the player may not have gone anywhere */
+	void sceneLoading(int tick, boolean sameInstance)
 	{
 		objects.clear();
 		attachedDummy = null;
-		ownHouse = keyChangedTick == tick;
-		ownerKnown = true;
+		boolean proven = keyChangedTick == tick;
+		ownerKnown = proven || !sameInstance || ownerKnown && !ownHouse;
+		ownHouse = proven;
 		keyChangedTick = NEVER;
 		changed(tick);
 	}

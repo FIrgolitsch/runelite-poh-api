@@ -156,6 +156,14 @@ public class PohApiPluginEventsTest
 		spawnHouse(objects);
 	}
 
+	/** Another plugin applies its settings, for which the same house is loaded again. */
+	private void reload(int... objects)
+	{
+		state(GameState.LOADING);
+		state(GameState.LOGGED_IN);
+		spawnHouse(objects);
+	}
+
 	private void tick(int ticks)
 	{
 		for (int i = 0; i < ticks; i++)
@@ -296,6 +304,90 @@ public class PohApiPluginEventsTest
 		settle();
 		assertEquals(Arrays.asList("NONE", "OTHER"), states());
 		assertEquals(Arrays.asList("waiting", "shown"), guideStatuses());
+	}
+
+	@Test
+	public void stillCannotTellIfThatHouseIsReloaded()
+	{
+		game.moveTo(HOUSE, true);
+		turnOn();
+		spawnHouse();
+		tick(1);
+		reload();
+		tick(5);
+		assertEquals(Collections.emptyList(), states());
+		assertEquals("UNKNOWN", currentState());
+	}
+
+	@Test
+	public void cannotTellWhoseHouseItIsWhenThePlayersOwnIsReloaded()
+	{
+		turnOn();
+		enterOwn(HOUSE, ObjectID.POH_PORTAL_TEAK_WEISS);
+		settle();
+		ask("mark", "WEISS");
+		int saves = store.saves;
+
+		reload(ObjectID.POH_PORTAL_TEAK_WEISS, ObjectID.POH_PORTAL_TEAK_FALADOR);
+		tick(5);
+		assertEquals(Arrays.asList("NONE", "OWN", "UNKNOWN"), states());
+		assertEquals(saves, store.saves);
+		assertEquals(Collections.singletonList("waiting"), guideStatuses());
+
+		load(TOWN, false);
+		enterOwn(HOUSE);
+		settle();
+		assertEquals(Arrays.asList("NONE", "OWN", "UNKNOWN", "NONE", "OWN"), states());
+	}
+
+	@Test
+	public void newKeyProvesOwnershipInTheSameInstance()
+	{
+		turnOn();
+		enterOwn(HOUSE);
+		settle();
+		enterOwn(HOUSE);
+		settle();
+		assertEquals(Arrays.asList("NONE", "OWN", "NONE", "OWN"), states());
+	}
+
+	@Test
+	public void anotherHouseStraightAfterThePlayersOwnIsVisited()
+	{
+		turnOn();
+		enterOwn(HOUSE);
+		settle();
+		enterOther(NEXT_HOUSE);
+		settle();
+		assertEquals(Arrays.asList("NONE", "OWN", "NONE", "OTHER"), states());
+	}
+
+	@Test
+	public void houseAfterAHopIsNotTheSameInstance()
+	{
+		turnOn();
+		enterOwn(HOUSE);
+		settle();
+		state(GameState.HOPPING);
+		enterOther(HOUSE);
+		settle();
+		assertEquals(Arrays.asList("NONE", "OWN", "NONE", "OTHER"), states());
+	}
+
+	@Test
+	public void reloadedVisitedHouseForgetsItsNexusDestinations()
+	{
+		turnOn();
+		enterOther(HOUSE, ObjectID.POH_NEXUS_PORTAL_2);
+		settle();
+		game.openNexus(BARROWS_ROW);
+		tick(1);
+		game.closeNexus();
+
+		reload(ObjectID.POH_NEXUS_PORTAL_2);
+		settle();
+		assertEquals(Arrays.asList("NONE", "OTHER", "OTHER", "NONE", "OTHER"), states());
+		assertEquals(false, visitedTeleports().get("portalNexusDestinationsKnown"));
 	}
 
 	@Test
