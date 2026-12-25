@@ -1,8 +1,11 @@
 package com.pohapi;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import javax.inject.Inject;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
@@ -38,6 +41,7 @@ public class ApiConsumerTestPlugin extends Plugin
 
 	private static final Map<String, String> GUIDES = Map.of(
 		"pohmark", "mark", "pohoutline", "outline", "pohpath", "path", "pohpathonly", "path-only");
+	private static final int CHAT_LIMIT = 200;
 
 	@Inject
 	private Client client;
@@ -194,6 +198,10 @@ public class ApiConsumerTestPlugin extends Plugin
 			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
 				data.get("target") + ": " + data.get("status") + ", tiles: " + data.get("tiles") + ", from: " + data.get("from"), null);
 		}
+		for (String line : houseLines(message))
+		{
+			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", line, null);
+		}
 		if (message.getData().get("teleports") instanceof Map)
 		{
 			teleports = (Map<?, ?>) message.getData().get("teleports");
@@ -202,6 +210,54 @@ public class ApiConsumerTestPlugin extends Plugin
 		{
 			request();
 		}
+	}
+
+	/**
+	 * What the chat says when the house state changes. The reply to a request says nothing, as it is asked for often
+	 * and would repeat the line. A long line is split, because the game cuts long messages off.
+	 */
+	static List<String> houseLines(PluginMessage message)
+	{
+		if (!"current-house-updated".equals(message.getName()))
+		{
+			return Collections.emptyList();
+		}
+		Map<String, Object> data = message.getData();
+		String line = "POH house: " + data.get("state");
+		if (data.get("visitedHouse") instanceof Map)
+		{
+			Map<?, ?> house = (Map<?, ?>) data.get("visitedHouse");
+			Map<?, ?> built = (Map<?, ?>) house.get("teleports");
+			Object town = house.get("houseLocation");
+			List<?> portals = (List<?>) built.get("portals");
+			Object box = built.get("jewelleryBox");
+			line += ", town " + (town == null ? "unknown" : town)
+				+ "; portals " + (portals.isEmpty() ? "none"
+					: portals.stream().map(String::valueOf).collect(Collectors.joining(", ")))
+				+ "; " + nexus(built)
+				+ "; box " + ("NONE".equals(box) ? "none" : box);
+		}
+		List<String> lines = new ArrayList<>();
+		while (line.length() > CHAT_LIMIT)
+		{
+			int cut = line.lastIndexOf(' ', CHAT_LIMIT);
+			lines.add(line.substring(0, cut));
+			line = line.substring(cut + 1);
+		}
+		lines.add(line);
+		return lines;
+	}
+
+	private static String nexus(Map<?, ?> teleports)
+	{
+		// Without a nexus the list of destinations is empty, so this comes first
+		if ("NONE".equals(teleports.get("portalNexus")))
+		{
+			return "no nexus";
+		}
+		Object destinations = teleports.get("portalNexusDestinations");
+		return destinations instanceof List
+			? "nexus " + ((List<?>) destinations).size() + " destinations" : "nexus not opened";
 	}
 
 	private void request()
