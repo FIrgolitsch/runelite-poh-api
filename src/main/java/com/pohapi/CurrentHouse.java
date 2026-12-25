@@ -60,6 +60,7 @@ class CurrentHouse
 	/** The plugin stops following the player. */
 	PluginMessage lost()
 	{
+		entrance = null;
 		return replace(new Snapshot(State.UNKNOWN, null, null));
 	}
 

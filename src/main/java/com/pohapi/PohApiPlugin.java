@@ -400,7 +400,7 @@ public class PohApiPlugin extends Plugin
 	private void updateNexus()
 	{
 		// In case the slots hold the owner's destinations there
-		if (scanner.isInOtherHouse())
+		if (scanner.isInUnprovenHouse())
 		{
 			return;
 		}

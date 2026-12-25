@@ -130,6 +130,15 @@ public class CurrentHouseTest
 	}
 
 	@Test
+	public void forgetsTheTownWhenNoLongerFollowingThePlayer()
+	{
+		house.left(HouseLocation.HOSIDIUS);
+		house.lost();
+		enter(10);
+		assertFalse(visitedHouse(scan(12)).containsKey("houseLocation"));
+	}
+
+	@Test
 	public void nexusDestinationsAreUnknownUntilItsMenuIsRead()
 	{
 		enter(10, ObjectID.POH_NEXUS_PORTAL_2);

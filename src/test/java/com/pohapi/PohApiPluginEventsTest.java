@@ -170,6 +170,11 @@ public class PohApiPluginEventsTest
 		tick(HouseScanner.SETTLE_TICKS);
 	}
 
+	private void ask(String name, String target)
+	{
+		eventBus.post(new PluginMessage("poh-api", name, Map.of("target", target, "visited", true)));
+	}
+
 	private List<PluginMessage> sent(String name)
 	{
 		return sent.stream().filter(message -> name.equals(message.getName())).collect(Collectors.toList());
@@ -180,6 +185,20 @@ public class PohApiPluginEventsTest
 	{
 		return sent("current-house-updated").stream()
 			.map(message -> message.getData().get("state"))
+			.collect(Collectors.toList());
+	}
+
+	private Object currentState()
+	{
+		eventBus.post(new PluginMessage("poh-api", "get-current-house", Collections.emptyMap()));
+		List<PluginMessage> replies = sent("current-house");
+		return replies.get(replies.size() - 1).getData().get("state");
+	}
+
+	private List<Object> guideStatuses()
+	{
+		return sent("guide-status").stream()
+			.map(message -> message.getData().get("status"))
 			.collect(Collectors.toList());
 	}
 
@@ -257,6 +276,43 @@ public class PohApiPluginEventsTest
 		tick(3);
 		state(GameState.LOGIN_SCREEN);
 		assertEquals(Arrays.asList("NONE", "OTHER", "NONE"), states());
+	}
+
+	@Test
+	public void cannotTellWhoseHouseItIsWhenTurnedOnInside()
+	{
+		game.moveTo(HOUSE, true);
+		turnOn();
+		// The client replays the objects that are there, but nothing that tells whose house it is
+		spawnHouse(ObjectID.POH_PORTAL_TEAK_WEISS);
+		ask("mark", "WEISS");
+		tick(5);
+		assertEquals(Collections.emptyList(), states());
+		assertEquals("UNKNOWN", currentState());
+		assertEquals(Collections.singletonList("waiting"), guideStatuses());
+		assertEquals(0, store.saves);
+
+		enterOther(NEXT_HOUSE, ObjectID.POH_PORTAL_TEAK_WEISS);
+		settle();
+		assertEquals(Arrays.asList("NONE", "OTHER"), states());
+		assertEquals(Arrays.asList("waiting", "shown"), guideStatuses());
+	}
+
+	@Test
+	public void doesNotSaveNexusSlotsWhenTurnedOnInAHouse()
+	{
+		turnOn();
+		enterOwn(HOUSE, ObjectID.POH_NEXUS_PORTAL_2);
+		settle();
+		turnOff();
+		int saves = store.saves;
+
+		game.moveTo(NEXT_HOUSE, true);
+		game.varbits.put(VarbitID.POH_NEXUS_TELE_1, 1);
+		turnOn();
+		spawnHouse(ObjectID.POH_NEXUS_PORTAL_2);
+		settle();
+		assertEquals(saves, store.saves);
 	}
 
 	@Test

@@ -80,6 +80,24 @@ public class HouseScannerTest
 	}
 
 	@Test
+	public void cannotTellWhoseHouseItIsBeforeASceneHasLoaded()
+	{
+		scanner.reset();
+		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, 10);
+		assertNull(scanner.poll(20));
+		assertNull(scanner.pollVisited(20));
+		assertFalse(scanner.isInOtherHouse());
+		assertFalse(scanner.isOtherHouseSettled());
+		assertTrue(scanner.isInUnprovenHouse());
+
+		load(30, false);
+		assertTrue(scanner.isInOtherHouse());
+		assertTrue(scanner.isInUnprovenHouse());
+		load(40, true);
+		assertFalse(scanner.isInUnprovenHouse());
+	}
+
+	@Test
 	public void sceneWithoutExitPortalIsNotAVisitedHouse()
 	{
 		scanner.sceneLoading(10);

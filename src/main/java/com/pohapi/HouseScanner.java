@@ -16,7 +16,8 @@ import net.runelite.api.gameval.ObjectID;
  * <p>
  * The game sends a new POH_HOUSE_KEY in the same tick as, and just before, the player's own house loads.
  * It does not for someone else's house, where the old key simply lingers. So only a key that changed
- * as the scene loaded proves ownership; its value means nothing. A house without that proof is treated as visited.
+ * as the scene loaded proves ownership; its value means nothing. A house without that proof is treated as visited,
+ * unless it was already there when the plugin was turned on: the client then only replays its objects.
  */
 @Singleton
 class HouseScanner
@@ -33,6 +34,8 @@ class HouseScanner
 	private int keyChangedTick = NEVER;
 	private int lastChangeTick;
 	private boolean ownHouse;
+	/** False if it cannot tell whose house this is. See the class comment. */
+	private boolean ownerKnown;
 	private boolean pending;
 
 	/** The combat dummy that is an NPC now, or null. It stays built when the player walks away and the NPC despawns. */
@@ -45,6 +48,7 @@ class HouseScanner
 		attachedDummy = null;
 		keyChangedTick = NEVER;
 		ownHouse = false;
+		ownerKnown = false;
 		pending = false;
 	}
 
@@ -58,9 +62,9 @@ class HouseScanner
 		objects.clear();
 		attachedDummy = null;
 		ownHouse = keyChangedTick == tick;
+		ownerKnown = true;
 		keyChangedTick = NEVER;
-		pending = true;
-		lastChangeTick = tick;
+		changed(tick);
 	}
 
 	/** Attaching replaces the object, just after the NPC spawns. */
@@ -92,7 +96,7 @@ class HouseScanner
 
 	private void changed(int tick)
 	{
-		pending = true;
+		pending = ownerKnown;
 		lastChangeTick = tick;
 	}
 
@@ -109,6 +113,12 @@ class HouseScanner
 	}
 
 	boolean isInOtherHouse()
+	{
+		return ownerKnown && isInUnprovenHouse();
+	}
+
+	/** True in any house that is not known to be the player's own, also if it cannot tell. */
+	boolean isInUnprovenHouse()
 	{
 		return !ownHouse && has(EXIT_PORTALS);
 	}
