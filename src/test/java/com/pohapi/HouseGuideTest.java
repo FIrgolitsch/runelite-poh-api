@@ -127,6 +127,50 @@ public class HouseGuideTest
 	}
 
 	@Test
+	public void visitedRequestEndsWhenGoingStraightToAnotherHouse()
+	{
+		enter(OTHER, ObjectID.POH_PORTAL_TEAK_WEISS);
+		settle();
+		ask("mark", "WEISS", true);
+		enter(OTHER, ObjectID.POH_PORTAL_TEAK_WEISS);
+		settle();
+		assertEquals(Arrays.asList("shown", "cleared"), statuses);
+		assertNull(guide.getArrowObject());
+	}
+
+	@Test
+	public void requestThatWasNotShownWaitsForTheNextHouse()
+	{
+		enter(OTHER, ObjectID.POH_NEXUS_PORTAL_2);
+		settle();
+		ask("mark", "BARROWS", true);
+		enter(OTHER, ObjectID.POH_PORTAL_TEAK_BARROWS);
+		settle();
+		assertEquals(Arrays.asList("unknown", "shown"), statuses);
+	}
+
+	@Test
+	public void newRequestInReactionToALeftHouseWaitsForTheNextOne()
+	{
+		enter(OTHER, ObjectID.POH_PORTAL_TEAK_WEISS);
+		settle();
+		ask("mark", "WEISS", true);
+		eventBus.register(PluginMessage.class, message ->
+		{
+			if ("cleared".equals(message.getData().get("status")))
+			{
+				ask("outline", "WEISS", true);
+			}
+		}, 0);
+		load(OTHER);
+		assertNull(guide.getOutlineObject());
+		add(ObjectID.POH_EXIT_PORTAL, FakeClient.ARRIVAL);
+		add(ObjectID.POH_PORTAL_TEAK_WEISS, FakeClient.ARRIVAL + 5);
+		settle();
+		assertEquals(ObjectID.POH_PORTAL_TEAK_WEISS, guide.getOutlineObject().getId());
+	}
+
+	@Test
 	public void visitedRequestIsNotShownInThePlayersOwnHouse()
 	{
 		enter(OWN, ObjectID.POH_PORTAL_TEAK_WEISS);

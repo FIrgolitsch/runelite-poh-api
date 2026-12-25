@@ -285,6 +285,11 @@ class HouseGuide
 		walls.clear();
 		dummies.clear();
 		arrivalPortal = null;
+		// The next house may be another one. Last, because the other plugin may react with a new request
+		if (request != null && request.visited && shownTick != NEVER)
+		{
+			stop("cleared");
+		}
 	}
 
 	void npcAdded(NPC npc)
