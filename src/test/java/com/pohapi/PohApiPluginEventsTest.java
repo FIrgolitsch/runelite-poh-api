@@ -25,6 +25,7 @@ import net.runelite.client.events.PluginMessage;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayManager;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -402,19 +403,64 @@ public class PohApiPluginEventsTest
 	}
 
 	@Test
-	public void reloadedVisitedHouseForgetsItsNexusDestinations()
+	public void reloadedVisitedHouseForgetsItsTownAndNexusDestinations()
 	{
 		turnOn();
+		spawn(ObjectID.POH_KOUREND_PORTAL, 1);
+		tick(1);
 		enterOther(HOUSE, ObjectID.POH_NEXUS_PORTAL_2);
 		settle();
 		game.openNexus(BARROWS_ROW);
 		tick(1);
 		game.closeNexus();
+		assertEquals("HOSIDIUS", visitedHouse().get("houseLocation"));
 
 		reload(ObjectID.POH_NEXUS_PORTAL_2);
 		settle();
 		assertEquals(Arrays.asList("NONE", "OTHER", "OTHER", "NONE", "OTHER"), states());
+		assertFalse(visitedHouse().containsKey("houseLocation"));
 		assertEquals(false, visitedTeleports().get("portalNexusDestinationsKnown"));
+	}
+
+	@Test
+	public void givesTheTownOfTheHousePortalThePlayerWasNear()
+	{
+		turnOn();
+		spawn(ObjectID.POH_KOUREND_PORTAL, 10);
+		tick(1);
+		// The player may already be in the next scene when it starts loading
+		enterOther(HOUSE);
+		settle();
+		assertEquals("HOSIDIUS", visitedHouse().get("houseLocation"));
+
+		enterOther(NEXT_HOUSE);
+		settle();
+		assertFalse(visitedHouse().containsKey("houseLocation"));
+	}
+
+	@Test
+	public void givesNoTownIfTheHousePortalWasFurtherAway()
+	{
+		turnOn();
+		spawn(ObjectID.POH_KOUREND_PORTAL, 10);
+		tick(1);
+		game.player = game.player.dx(-1);
+		tick(1);
+		enterOther(HOUSE);
+		settle();
+		assertFalse(visitedHouse().containsKey("houseLocation"));
+	}
+
+	@Test
+	public void forgetsTheTownAfterAHop()
+	{
+		turnOn();
+		spawn(ObjectID.POH_KOUREND_PORTAL, 1);
+		tick(1);
+		state(GameState.HOPPING);
+		enterOther(HOUSE);
+		settle();
+		assertFalse(visitedHouse().containsKey("houseLocation"));
 	}
 
 	@Test

@@ -63,8 +63,9 @@ when more is known about a visited house or it changes.
 | `teleports.portalNexusDestinationsKnown` | `Boolean` | False until the player has opened the nexus menu there. True if there is no nexus |
 
 - `teleports.portalNexusDestinations` is only there once known, and is then what the menu lists.
-- The game does not tell where a visited house is. `houseLocation` is the town of the house portal the player was
-  standing at when the house loaded, so it is missing if they got there another way, such as a group ironman teleport.
+- The game does not tell where a visited house is. `houseLocation` is the town of the house portal the player was near
+  (within 10 tiles) when the house loaded. It is missing if there was none, and can be wrong if they used another way in
+  beside a portal, such as a group ironman teleport.
 - Everything is forgotten when the player leaves.
 - A house counts as the player's own only if the game says so while it loads. Any other house is `OTHER`, so if that
   sign is ever missed, this can be the player's own house.

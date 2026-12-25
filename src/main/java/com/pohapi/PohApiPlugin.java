@@ -101,6 +101,8 @@ public class PohApiPlugin extends Plugin
 	private int ticksSinceLogin;
 	/** The town's house portal in this scene, or null. */
 	private TileObject townPortal;
+	/** The town of that portal if the player was near it at the last game tick, or null. */
+	private HouseLocation nearbyTown;
 	/** South-west corner of this scene if it is an instance, or null. */
 	private WorldPoint instanceBase;
 
@@ -128,6 +130,7 @@ public class PohApiPlugin extends Plugin
 		clientThread.invoke(() ->
 		{
 			townPortal = null;
+			nearbyTown = null;
 			send(currentHouse.lost());
 			guide.stop("cleared");
 			guide.sceneLoading();
@@ -145,13 +148,15 @@ public class PohApiPlugin extends Plugin
 			scanner.sceneLoading(client.getTickCount(), base != null && base.equals(instanceBase));
 			instanceBase = base;
 			guide.sceneLoading();
-			send(scanner.isOwnerKnown() ? currentHouse.left(townBesidePlayer()) : currentHouse.lost());
+			send(scanner.isOwnerKnown() ? currentHouse.left(nearbyTown) : currentHouse.lost());
 			townPortal = null;
+			nearbyTown = null;
 		}
 		else if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING)
 		{
 			scanner.reset();
 			townPortal = null;
+			nearbyTown = null;
 			instanceBase = null;
 			send(currentHouse.left(null));
 			checkLocation = true;
@@ -263,6 +268,9 @@ public class PohApiPlugin extends Plugin
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
+		// Not once the next scene is loading, as the player may have moved already
+		nearbyTown = townNearPlayer();
+
 		if (checkLocation)
 		{
 			checkLocation = false;
@@ -446,8 +454,8 @@ public class PohApiPlugin extends Plugin
 			: new WorldPoint(worldView.getBaseX(), worldView.getBaseY(), 0);
 	}
 
-	/** Returns the town of the house portal the player is standing at, or null. */
-	private HouseLocation townBesidePlayer()
+	/** Returns the town of the house portal the player is near, or null. */
+	private HouseLocation townNearPlayer()
 	{
 		Player player = client.getLocalPlayer();
 		if (townPortal == null || player == null
