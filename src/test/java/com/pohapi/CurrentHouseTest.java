@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.client.events.PluginMessage;
 import org.junit.Test;
@@ -173,6 +174,43 @@ public class CurrentHouseTest
 		// One that appears afterwards is not known
 		scanner.objectAdded(ObjectID.POH_NEXUS_PORTAL_1, 20);
 		assertEquals(false, category(scan(22), "teleports").get("portalNexusDestinationsKnown"));
+	}
+
+	@Test
+	public void onlyAnUnreadNexusLeavesATeleportOpen()
+	{
+		assertFalse(house.mayBeInNexus("BARROWS"));
+		enter(10, ObjectID.POH_NEXUS_PORTAL_2);
+		scan(12);
+		assertTrue(house.mayBeInNexus("BARROWS"));
+		// Not something a nexus has
+		assertFalse(house.mayBeInNexus("FAIRY_RING"));
+
+		house.nexusListed(Collections.singletonList("WEISS"));
+		assertFalse(house.mayBeInNexus("BARROWS"));
+
+		house.left(null);
+		enter(20);
+		scan(22);
+		assertFalse(house.mayBeInNexus("BARROWS"));
+	}
+
+	@Test
+	public void saysWhenTheVisitedHouseHasFullyLoaded()
+	{
+		enter(10);
+		assertFalse(scanner.isOtherHouseSettled());
+		scan(12);
+		assertTrue(scanner.isOtherHouseSettled());
+		assertFalse(scanner.isSettled());
+		scanner.objectAdded(ObjectID.POH_FAIRY_RING, 20);
+		assertFalse(scanner.isOtherHouseSettled());
+
+		// Own houses are not other houses
+		scanner.houseKeyChanged(30);
+		enter(30);
+		scanner.poll(32);
+		assertFalse(scanner.isOtherHouseSettled());
 	}
 
 	@Test

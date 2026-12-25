@@ -112,6 +112,14 @@ final class GuideTarget
 	/** Returns the text to show above the object, or null. */
 	String label(Client client, int objectId)
 	{
+		return label(client, objectId, true);
+	}
+
+	/**
+	 * @param ownHouse false leaves out nexus keys, which are only known for the player's own nexus
+	 */
+	String label(Client client, int objectId, boolean ownHouse)
+	{
 		boolean nexus = portal != null && HouseTargets.isNexus(objectId);
 		if (destination == null && !nexus)
 		{
@@ -121,8 +129,8 @@ final class GuideTarget
 		{
 			return menuText;
 		}
-		String shownKey = nexus
-			? PortalNexus.key(client::getVarbitValue, client::getVarpValue, portal.nexusValue(destination)) : key;
+		String shownKey = !nexus ? key : !ownHouse ? null
+			: PortalNexus.key(client::getVarbitValue, client::getVarpValue, portal.nexusValue(destination));
 		String option = option(objectId);
 		return (option == null ? "" : option + " > ") + (shownKey == null ? "" : shownKey + ": ") + menuText(client);
 	}

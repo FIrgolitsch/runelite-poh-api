@@ -76,6 +76,7 @@ public class ApiConsumerTestPlugin extends Plugin
 	 * In-game commands: ::pohreset forgets the saved house, to test the first visit again.
 	 * ::pohmark, ::pohoutline, ::pohpath and ::pohpathonly take NAME [DESTINATION] [seconds]. ::pohclear ends them.
 	 * ::pohdistance NAME [DESTINATION] writes the number of tiles to walk in the chat.
+	 * Add "visited" to any of these five to ask about someone else's house that the player is in.
 	 * ::pohge paths to a teleport to the Grand Exchange.
 	 */
 	@Subscribe
@@ -95,9 +96,9 @@ public class ApiConsumerTestPlugin extends Plugin
 			Map<String, Object> data = new HashMap<>();
 			data.put("requestId", "consumer-distance");
 			data.put("target", event.getArguments()[0].toUpperCase());
-			if (event.getArguments().length > 1)
+			for (int i = 1; i < event.getArguments().length; i++)
 			{
-				data.put("destination", event.getArguments()[1].toUpperCase());
+				putOption(data, event.getArguments()[i]);
 			}
 			eventBus.post(new PluginMessage("poh-api", "get-distance", data));
 		}
@@ -119,10 +120,22 @@ public class ApiConsumerTestPlugin extends Plugin
 				}
 				else
 				{
-					data.put("destination", arguments[i].toUpperCase());
+					putOption(data, arguments[i]);
 				}
 			}
 			eventBus.post(new PluginMessage("poh-api", GUIDES.get(event.getCommand().toLowerCase()), data));
+		}
+	}
+
+	private static void putOption(Map<String, Object> data, String argument)
+	{
+		if ("visited".equalsIgnoreCase(argument))
+		{
+			data.put("visited", true);
+		}
+		else
+		{
+			data.put("destination", argument.toUpperCase());
 		}
 	}
 

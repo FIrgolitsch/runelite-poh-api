@@ -68,8 +68,8 @@ when more is known about a visited house or it changes.
 - Everything is forgotten when the player leaves.
 - A house counts as the player's own only if the game says so while it loads. Any other house is `OTHER`, so if that
   sign is ever missed, this can be the player's own house.
-- Arrows, outlines, paths and distances do not look at a visited house. While visiting, they behave as anywhere else
-  away from home.
+- [Arrows, outlines, paths](#arrows-outlines-and-paths) and [distances](#distance) are about the player's own house,
+  unless the request has `visited`.
 
 ```java
 eventBus.post(new PluginMessage("poh-api", "get-current-house", Map.of("requestId", "my-plugin")));
@@ -77,7 +77,7 @@ eventBus.post(new PluginMessage("poh-api", "get-current-house", Map.of("requestI
 
 ## Arrows, outlines and paths
 
-Ask POH API to show the player where something is in their own house:
+Ask POH API to show the player where something is in their own house, or in one they visit:
 
 | Send | Flashing arrow above the target | Outline around the target | Tiles to walk to the target |
 |---|---|---|---|
@@ -96,16 +96,21 @@ The other four take:
 - `destination` (optional): the teleport to use there. See [Teleport destinations](#teleport-destinations).
 - `timeoutSeconds` (optional): how long to show it, up to 3600. The default is 120.
 - `requestId` (optional): echoed back in every status.
+- `visited` (optional): `true` to ask about someone else's house instead of the player's own.
 
 You can ask before the player is home: it is then shown when they arrive, if that is within 5 minutes.
 It also disappears when the player leaves the house or logs out. Only one thing is shown at a time, so a new request
 replaces the previous one, even from another plugin.
 
+With `visited`, the request is only about a [visited house](#visited-houses): it waits until the player is in one, and
+is never shown in their own. Nexus labels leave out the key, which is not known for someone else's nexus.
+
 The reply is `guide-status`, with `target`, `destination` if you sent one, and `status`. It is sent again when the status changes:
 
 | Status | Meaning |
 |---|---|
-| `waiting` | The player is not in their own house yet |
+| `waiting` | The player is not in their own house yet, or with `visited`, not in someone else's |
+| `unknown` | Only with `visited`: it may be in the nexus, whose menu has not been opened. It is shown once opened, if there |
 | `shown` | Everything requested is visible |
 | `no-path` | There is no way to walk there, for example because the target is on another floor. Any arrow and outline are still shown |
 | `not-built` | The house does not have it. The request has ended |
@@ -129,6 +134,9 @@ distance to each, and send `path` for the one you choose. It shows nothing on sc
 At home, it is measured from where the player is. Otherwise it is measured from the exit portal, where players arrive
 when they teleport home, as it was at their last visit.
 
+With `visited: true` it is about someone else's house instead, and only measured from the player while they are in it,
+as nothing is saved for it.
+
 The reply is `distance`, with `target`, `destination` if you sent one, and `status`:
 
 | Status | Meaning |
@@ -136,7 +144,7 @@ The reply is `distance`, with `target`, `destination` if you sent one, and `stat
 | `found` | `tiles` is the number of tiles to walk, or 0 if it is right there. `from` is `player` or `portal` |
 | `no-path` | There is no way to walk there, for example because it is on another floor |
 | `not-built` | The house does not have it |
-| `unknown` | The player has not visited their house yet since distances were added |
+| `unknown` | The player has not visited their house yet since distances were added. With `visited`: they are not in such a house, it is still loading, or it may be in a nexus whose menu has not been opened |
 | `unknown-target`, `unknown-destination` | As above |
 
 `tiles` and `from` are only there with `found`. If there are several of the same object, it is the distance to the nearest one.

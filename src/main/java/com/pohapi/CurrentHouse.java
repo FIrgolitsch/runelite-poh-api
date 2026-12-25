@@ -110,6 +110,12 @@ class CurrentHouse
 			: (List<String>) categories.get(HouseCategory.TELEPORTS.getKey()).get(PortalNexus.DESTINATIONS_KEY);
 	}
 
+	/** True if only its unopened menu can tell whether the nexus in another house teleports there. */
+	boolean mayBeInNexus(String target)
+	{
+		return current.getState() == State.OTHER && nexusDestinations() == null && HousePortal.fromName(target) != null;
+	}
+
 	PluginMessage reply(Object requestId)
 	{
 		return message("current-house", current, requestId);

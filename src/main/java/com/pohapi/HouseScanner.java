@@ -113,6 +113,12 @@ class HouseScanner
 		return !ownHouse && has(EXIT_PORTALS);
 	}
 
+	/** True once the objects of another house have stopped changing. */
+	boolean isOtherHouseSettled()
+	{
+		return isInOtherHouse() && !pending;
+	}
+
 	/**
 	 * Returns what is built by category key, once after the player's own house has loaded or changed, otherwise null.
 	 */
