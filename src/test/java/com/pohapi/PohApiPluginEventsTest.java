@@ -116,15 +116,32 @@ public class PohApiPluginEventsTest
 		eventBus.post(event);
 	}
 
+	/** The client spawns the objects of the new scene before it says that it is logged in again. */
+	private void loadScene(Runnable swap)
+	{
+		state(GameState.LOADING);
+		swap.run();
+		state(GameState.LOGGED_IN);
+	}
+
 	private void load(int baseX, boolean instance)
+	{
+		load(baseX, instance, () ->
+		{
+		});
+	}
+
+	private void load(int baseX, boolean instance, Runnable spawns)
 	{
 		if (newBaseAtLoading)
 		{
 			game.moveTo(baseX, instance);
 		}
-		state(GameState.LOADING);
-		game.moveTo(baseX, instance);
-		state(GameState.LOGGED_IN);
+		loadScene(() ->
+		{
+			game.moveTo(baseX, instance);
+			spawns.run();
+		});
 	}
 
 	private void varbitChanged(int varbitId)
@@ -153,22 +170,18 @@ public class PohApiPluginEventsTest
 	private void enterOwn(int baseX, int... objects)
 	{
 		varbitChanged(VarbitID.POH_HOUSE_KEY);
-		load(baseX, true);
-		spawnHouse(objects);
+		enterOther(baseX, objects);
 	}
 
 	private void enterOther(int baseX, int... objects)
 	{
-		load(baseX, true);
-		spawnHouse(objects);
+		load(baseX, true, () -> spawnHouse(objects));
 	}
 
 	/** Another plugin applies its settings, for which the same house is loaded again. */
 	private void reload(int... objects)
 	{
-		state(GameState.LOADING);
-		state(GameState.LOGGED_IN);
-		spawnHouse(objects);
+		loadScene(() -> spawnHouse(objects));
 	}
 
 	private void tick(int ticks)
