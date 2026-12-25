@@ -161,6 +161,23 @@ public class CurrentHouseTest
 	}
 
 	@Test
+	public void remembersNexusDestinationsReadBeforeTheScan()
+	{
+		enter(10, ObjectID.POH_NEXUS_PORTAL_2);
+		assertNull(house.nexusListed(Collections.singletonList("BARROWS")));
+		PluginMessage scanned = scan(12);
+		assertEquals(true, category(scanned, "teleports").get("portalNexusDestinationsKnown"));
+		assertEquals(Collections.singletonList("BARROWS"),
+			category(scanned, "teleports").get("portalNexusDestinations"));
+
+		house.left(null);
+		enter(20, ObjectID.POH_NEXUS_PORTAL_2);
+		house.nexusListed(Collections.singletonList("BARROWS"));
+		house.lost();
+		assertEquals(false, category(scan(22), "teleports").get("portalNexusDestinationsKnown"));
+	}
+
+	@Test
 	public void forgetsNexusDestinationsInTheNextHouse()
 	{
 		enter(10, ObjectID.POH_NEXUS_PORTAL_2);

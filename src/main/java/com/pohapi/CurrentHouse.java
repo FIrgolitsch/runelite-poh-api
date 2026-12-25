@@ -45,6 +45,8 @@ class CurrentHouse
 	private volatile Snapshot current = new Snapshot(State.UNKNOWN, null, null);
 	/** The town the player entered this scene from, or null. */
 	private HouseLocation entrance;
+	/** The destinations read from the nexus menu during this visit, or null. */
+	private List<String> listed;
 
 	/**
 	 * The scene is being replaced, or the player logged out or hopped.
@@ -54,6 +56,7 @@ class CurrentHouse
 	PluginMessage left(HouseLocation townLeft)
 	{
 		entrance = townLeft;
+		listed = null;
 		return replace(new Snapshot(State.NONE, null, null));
 	}
 
@@ -61,6 +64,7 @@ class CurrentHouse
 	PluginMessage lost()
 	{
 		entrance = null;
+		listed = null;
 		return replace(new Snapshot(State.UNKNOWN, null, null));
 	}
 
@@ -75,9 +79,8 @@ class CurrentHouse
 		Map<String, Object> teleports = scanned.get(HouseCategory.TELEPORTS.getKey());
 		boolean noNexus = "NONE".equals(teleports.get(HouseFurniture.Type.PORTAL_NEXUS.getKey()));
 		// Otherwise they stay unknown until the player opens the menu
-		List<String> destinations = noNexus ? Collections.emptyList() : nexusDestinations();
-		// Empty from a scan before the nexus appeared says nothing about it
-		boolean known = destinations != null && (noNexus || !destinations.isEmpty());
+		List<String> destinations = noNexus ? Collections.emptyList() : listed;
+		boolean known = destinations != null;
 		if (known)
 		{
 			teleports.put(PortalNexus.DESTINATIONS_KEY, destinations);
@@ -89,9 +92,15 @@ class CurrentHouse
 	/** The destinations listed in the nexus menu of another house. */
 	PluginMessage nexusListed(List<String> destinations)
 	{
-		Snapshot snapshot = current;
-		if (snapshot.getCategories() == null || destinations.isEmpty())
+		if (destinations.isEmpty())
 		{
+			return null;
+		}
+		listed = destinations;
+		Snapshot snapshot = current;
+		if (snapshot.getCategories() == null)
+		{
+			// Added once the house has been scanned
 			return null;
 		}
 		Map<String, Object> teleports = new LinkedHashMap<>(snapshot.getCategories().get(HouseCategory.TELEPORTS.getKey()));

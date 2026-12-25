@@ -277,6 +277,8 @@ public class PohApiPlugin extends Plugin
 			send(currentHouse.own());
 		}
 
+		// Before the scan, so that there is one update with both
+		readVisitedNexus();
 		Map<String, Map<String, Object>> visited = scanner.pollVisited(client.getTickCount());
 		if (visited != null)
 		{
@@ -291,7 +293,6 @@ public class PohApiPlugin extends Plugin
 
 		guide.tick();
 		menuOverlay.findRow();
-		readVisitedNexus();
 
 		if (ticksSinceLogin < REMINDER_TICKS && ++ticksSinceLogin == REMINDER_TICKS)
 		{

@@ -274,6 +274,33 @@ public class PohApiPluginEventsTest
 	}
 
 	@Test
+	public void remembersANexusMenuClosedBeforeTheHouseIsScanned()
+	{
+		turnOn();
+		enterOther(HOUSE, ObjectID.POH_NEXUS_PORTAL_2);
+		game.openNexus(BARROWS_ROW);
+		tick(1);
+		game.closeNexus();
+		settle();
+		assertEquals(Arrays.asList("NONE", "OTHER"), states());
+		assertEquals(Collections.singletonList("BARROWS"), visitedTeleports().get("portalNexusDestinations"));
+	}
+
+	@Test
+	public void sendsOneUpdateIfTheNexusMenuOpensAsTheHouseIsScanned()
+	{
+		turnOn();
+		enterOther(HOUSE, ObjectID.POH_NEXUS_PORTAL_2);
+		ask("mark", "BARROWS");
+		tick(1);
+		game.openNexus(BARROWS_ROW);
+		tick(2);
+		assertEquals(Arrays.asList("NONE", "OTHER"), states());
+		assertEquals(Collections.singletonList("BARROWS"), visitedTeleports().get("portalNexusDestinations"));
+		assertEquals(Arrays.asList("waiting", "shown"), guideStatuses());
+	}
+
+	@Test
 	public void saysOnceThatTheHouseIsLeft()
 	{
 		turnOn();
