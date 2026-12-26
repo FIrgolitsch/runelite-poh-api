@@ -17,6 +17,8 @@ import net.runelite.api.events.GameObjectDespawned;
 import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.GroundObjectDespawned;
+import net.runelite.api.events.GroundObjectSpawned;
 import net.runelite.api.events.NpcChanged;
 import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.NpcSpawned;
@@ -210,6 +212,22 @@ public class PohApiPlugin extends Plugin
 		guide.objectRemoved(event.getWallObject());
 	}
 
+	// Trapdoors lie on the ground. The layout needs them, but they are not furniture, so the scanner is not told
+	@Subscribe
+	public void onGroundObjectSpawned(GroundObjectSpawned event)
+	{
+		if (event.getGroundObject().getWorldView().isTopLevel())
+		{
+			guide.objectAdded(event.getGroundObject());
+		}
+	}
+
+	@Subscribe
+	public void onGroundObjectDespawned(GroundObjectDespawned event)
+	{
+		guide.objectRemoved(event.getGroundObject());
+	}
+
 	@Subscribe
 	public void onWidgetLoaded(WidgetLoaded event)
 	{
@@ -349,17 +367,33 @@ public class PohApiPlugin extends Plugin
 			log.debug("Tiles from the exit portal: {}", distances);
 			house.setPortalDistances(distances);
 		}
-		HouseLayout layout = guide.layout();
-		if (layout != null && !layout.equals(house.getLayout()))
+		// Building mode has no doors, and some walls differ, so the layout of the last visit is kept
+		boolean building = client.getVarbitValue(VarbitID.POH_BUILDING_MODE) != 0;
+		HouseLayout layout = building ? null : guide.layout();
+		String read = building ? "not read in building mode" : "could not be read";
+		// Nothing moved, so there is nothing to announce, but a reply must give the objects that are there now
+		boolean replaced = false;
+		if (layout != null)
 		{
-			house.setLayout(layout);
-			changed.add(HouseMessages.HOUSE_LAYOUT);
+			read = "unchanged";
+			if (!layout.equals(house.getLayout()))
+			{
+				read = "changed";
+				house.setLayout(layout);
+				changed.add(HouseMessages.HOUSE_LAYOUT);
+			}
+			else if (!layout.ids().equals(house.getLayout().ids()))
+			{
+				house.setLayout(layout);
+				replaced = true;
+			}
 		}
+		log.debug("House layout: {}", read);
 		if (!changed.isEmpty())
 		{
 			publish(house, changed);
 		}
-		else if (moved)
+		else if (moved || replaced)
 		{
 			store.save(house);
 		}

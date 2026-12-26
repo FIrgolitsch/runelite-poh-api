@@ -35,10 +35,11 @@ class HouseLayout
 
 	/** The tile just north of the exit portal that tiles are counted from. */
 	private Spot start;
+	// The lists have no initial value: Gson would keep it for a key that is missing, which isComplete has to see
 	/** From the lowest up. A floor nobody can walk on is left out. */
-	private List<Floor> floors = new ArrayList<>();
-	private List<Piece> pieces = new ArrayList<>();
-	private List<Connection> connections = new ArrayList<>();
+	private List<Floor> floors;
+	private List<Piece> pieces;
+	private List<Connection> connections;
 
 	@Data
 	@NoArgsConstructor
@@ -66,6 +67,12 @@ class HouseLayout
 		 * east: the bits of {@link HousePath#steps}.
 		 */
 		private List<String> steps;
+
+		private boolean isComplete()
+		{
+			return steps != null && steps.size() == height
+				&& steps.stream().allMatch(row -> row != null && row.length() == 2 * width);
+		}
 	}
 
 	/** A piece of furniture, or one end of a connection, which has no name. */
@@ -86,6 +93,11 @@ class HouseLayout
 		private int height;
 		/** The tiles on the same floor it can be used from, each as x and y. */
 		private List<List<Integer>> tiles;
+
+		private boolean hasTiles()
+		{
+			return tiles != null && !tiles.contains(null);
+		}
 	}
 
 	/** A way between a floor and the next one up. */
@@ -126,6 +138,20 @@ class HouseLayout
 	}
 
 	/**
+	 * Whether every part is there, which saved data that was changed or cut short may not be. Only the name of the two
+	 * ends of a connection is never there.
+	 */
+	boolean isComplete()
+	{
+		return start != null && floors != null && pieces != null && connections != null
+			&& floors.stream().allMatch(floor -> floor != null && floor.isComplete())
+			&& pieces.stream().allMatch(piece -> piece != null && piece.name != null && piece.hasTiles())
+			&& connections.stream().allMatch(connection -> connection != null
+				&& connection.lower != null && connection.lower.hasTiles()
+				&& connection.upper != null && connection.upper.hasTiles());
+	}
+
+	/**
 	 * Builds the layout of a house.
 	 *
 	 * @param flags the collision flags of every scene floor, as walked on, or null for a floor that is not loaded
@@ -139,6 +165,9 @@ class HouseLayout
 	{
 		HouseLayout layout = new HouseLayout();
 		layout.start = new Spot(0, 0, portal.height);
+		layout.floors = new ArrayList<>();
+		layout.pieces = new ArrayList<>();
+		layout.connections = new ArrayList<>();
 		for (int plane = 0; plane < flags.length; plane++)
 		{
 			Floor floor = flags[plane] == null ? null : floor(flags[plane], plane - portalPlane, portal);

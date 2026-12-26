@@ -1,11 +1,23 @@
 package com.pohapi;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonNull;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import net.runelite.api.GroundObject;
 import net.runelite.api.gameval.ObjectID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.events.PluginMessage;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
@@ -19,6 +31,9 @@ import org.junit.Test;
  */
 public class LayoutEventsTest
 {
+	/** No target and nothing that connects floors. */
+	private static final int UNKNOWN_OBJECT = 900100;
+
 	private final HouseVisit visit = new HouseVisit();
 
 	/** The house with an open doorway and no amulet. The player arrives at 44,47. */
@@ -42,11 +57,57 @@ public class LayoutEventsTest
 		return house;
 	}
 
-	private static FakeHouse house()
+	/** The house with the amulet at that x, and no door in its doorway. */
+	private static FakeHouse doorless(int gloryX)
 	{
 		FakeHouse house = bare();
+		house.decoration(ObjectID.POH_TROPHY_AMULETOFGLORY_4, 0, gloryX, 44);
+		return house;
+	}
+
+	/** The house with its door closed and the amulet at that x. */
+	private static FakeHouse house(int gloryX)
+	{
+		FakeHouse house = doorless(gloryX);
 		house.closedDoor(0, 47, 44, FakeHouse.EAST);
-		house.decoration(ObjectID.POH_TROPHY_AMULETOFGLORY_4, 0, 52, 44);
+		return house;
+	}
+
+	private static FakeHouse house()
+	{
+		return house(52);
+	}
+
+	/** The house with one more object of one tile, at 50,50. */
+	private static FakeHouse houseWith(int id)
+	{
+		FakeHouse house = house();
+		house.object(id, 0, 50, 50, 1, 1, 0);
+		return house;
+	}
+
+	/** A second exit portal, south of the first. */
+	private static FakeHouse twoExits(int playerX, int playerY)
+	{
+		FakeHouse house = house();
+		house.object(ObjectID.POH_EXIT_PORTAL, 0, 52, 41, 2, 2, 0);
+		house.standAt(0, playerX, playerY);
+		return house;
+	}
+
+	/** The house with a ladder in the south-east room, and above that room a floor for a trapdoor. */
+	private static FakeHouse ladder()
+	{
+		FakeHouse house = house();
+		house.rooms(1, 6, 5, 1, 1);
+		house.object(ObjectID.POH_DUNGEON_LADDER_OAK, 0, 49, 41, 1, 1, 0);
+		return house;
+	}
+
+	private static FakeHouse trapdoor(int id)
+	{
+		FakeHouse house = ladder();
+		house.onGround(id, 1, 54, 46);
 		return house;
 	}
 
@@ -57,9 +118,31 @@ public class LayoutEventsTest
 		visit.settle();
 	}
 
+	/** Goes to a town first. */
+	private void visitAgain(FakeHouse house)
+	{
+		visit.leave();
+		visit(house);
+	}
+
+	/** Visits the player's own house with building mode on or off. */
+	private void visitBuilding(FakeHouse house, boolean building)
+	{
+		visit.leave();
+		visit.enterOwn(house);
+		house.varbits.put(VarbitID.POH_BUILDING_MODE, building ? 1 : 0);
+		visit.settle();
+	}
+
 	private List<PluginMessage> updates()
 	{
 		return visit.sent("poh-data-updated");
+	}
+
+	/** Returns what the update with that number says has changed. */
+	private Object changes(int update)
+	{
+		return updates().get(update).getData().get("changedCategories");
 	}
 
 	private Object layout()
@@ -72,15 +155,45 @@ public class LayoutEventsTest
 		return new LayoutReader((Map<?, ?>) layout());
 	}
 
+	/** Returns the pieces of that name in the layout asked for now. */
+	private List<Map<?, ?>> pieces(String name)
+	{
+		return reader().pieces().stream()
+			.filter(piece -> name.equals(piece.get("name")))
+			.collect(Collectors.toList());
+	}
+
+	/** Returns the value of the only piece of that name. */
+	private Object piece(String name, String key)
+	{
+		List<Map<?, ?>> pieces = pieces(name);
+		assertEquals(1, pieces.size());
+		return pieces.get(0).get(key);
+	}
+
+	/** Returns the connection with that object at its upper end. */
+	private Map<?, ?> connectionDownFrom(int upperId)
+	{
+		return reader().connections().stream()
+			.filter(connection -> Integer.valueOf(upperId).equals(((Map<?, ?>) connection.get("upper")).get("id")))
+			.findFirst()
+			.orElseThrow(() -> new AssertionError("No connection from " + upperId));
+	}
+
+	private static List<Object> place(Object end)
+	{
+		Map<?, ?> values = (Map<?, ?>) end;
+		return List.of(values.get("id"), values.get("floor"), values.get("x"), values.get("y"));
+	}
+
 	@Test
 	public void announcesTheLayoutWithTheHouseData()
 	{
 		visit(house());
 
 		assertEquals(1, updates().size());
-		Map<String, Object> update = updates().get(0).getData();
-		assertTrue(((List<?>) update.get("changedCategories")).contains("house-layout"));
-		assertTrue(update.containsKey("houseLayout"));
+		assertTrue(((List<?>) changes(0)).contains("house-layout"));
+		assertTrue(updates().get(0).getData().containsKey("houseLayout"));
 	}
 
 	@Test
@@ -134,14 +247,374 @@ public class LayoutEventsTest
 		Map<?, ?> upper = (Map<?, ?>) reader.connections().get(0).get("upper");
 		assertEquals(List.of(List.of(-1, 5), List.of(0, 5)), lower.get("tiles"));
 		assertEquals(List.of(List.of(-1, 8), List.of(0, 8)), upper.get("tiles"));
-		Map<?, ?> weiss = reader.pieces().stream()
-			.filter(piece -> "WEISS".equals(piece.get("name")))
-			.findFirst()
-			.orElseThrow(AssertionError::new);
+		Map<?, ?> weiss = pieces("WEISS").get(0);
 		// Three tiles to the staircase, one up it and one on to the portal
 		assertEquals(5, LayoutReader.distance(reader.walk(reader.start()), weiss));
 
 		visit.eventBus.post(new PluginMessage("poh-api", "get-distance", Map.of("target", "WEISS")));
 		assertEquals("no-path", visit.sent("distance").get(0).getData().get("status"));
+	}
+
+	@Test
+	public void sameHouseAtTheNextVisitSendsAndSavesNothing()
+	{
+		visit(house());
+		int saves = visit.store.saves;
+
+		visitAgain(house());
+
+		assertEquals(1, updates().size());
+		assertEquals(saves, visit.store.saves);
+	}
+
+	@Test
+	public void doorsMakeNoDifference()
+	{
+		FakeHouse inTheWay = doorless(52);
+		inTheWay.openDoor(0, 47, 44, FakeHouse.NORTH, true);
+		FakeHouse outOfTheWay = doorless(52);
+		outOfTheWay.openDoor(0, 47, 44, FakeHouse.NORTH, false);
+
+		visit(house());
+		visitAgain(inTheWay);
+		visitAgain(outOfTheWay);
+		visitAgain(doorless(52));
+
+		assertEquals(1, updates().size());
+	}
+
+	@Test
+	public void litBurnerIsSavedButNotAnnounced()
+	{
+		visit(houseWith(ObjectID.POH_TORCH_6));
+
+		visitAgain(houseWith(ObjectID.POH_TORCH_6_LIT));
+
+		assertEquals(1, updates().size());
+		assertEquals(ObjectID.POH_TORCH_6_LIT, piece("MAHOGANY_INCENSE_BURNERS", "id"));
+	}
+
+	@Test
+	public void portalRebuiltInAnotherWoodIsSavedButNotAnnounced()
+	{
+		visit(houseWith(ObjectID.POH_PORTAL_TEAK_VARROCK));
+
+		visitAgain(houseWith(ObjectID.POH_PORTAL_MAG_VARROCK));
+
+		assertEquals(1, updates().size());
+		assertEquals(ObjectID.POH_PORTAL_MAG_VARROCK, piece("VARROCK", "id"));
+		visit.leave();
+		assertEquals(ObjectID.POH_PORTAL_MAG_VARROCK, piece("VARROCK", "id"));
+	}
+
+	@Test
+	public void twoExitPortalsGiveOneLayoutWhereverThePlayerArrives()
+	{
+		visit(twoExits(44, 47));
+		Object first = layout();
+
+		visitAgain(twoExits(52, 43));
+
+		assertEquals(1, updates().size());
+		assertEquals(first, layout());
+		// Counted from the southern portal, with the other one eight tiles west of it and four north
+		assertEquals(List.of(0, 0, 2), reader().start());
+		assertEquals(List.of(List.of(0, 0), List.of(-8, 4)), pieces("EXIT_PORTAL").stream()
+			.map(piece -> List.of(piece.get("x"), piece.get("y")))
+			.collect(Collectors.toList()));
+	}
+
+	@Test
+	public void movedFurnitureIsAnnounced()
+	{
+		visit(house(52));
+
+		visitAgain(house(53));
+
+		assertEquals(2, updates().size());
+		assertEquals(List.of("house-layout"), changes(1));
+		// One tile further east than the 8 it was counted at
+		assertEquals(9, piece("AMULET_OF_GLORY", "x"));
+	}
+
+	@Test
+	public void furtherPieceIsAnnounced()
+	{
+		FakeHouse more = house();
+		more.decoration(ObjectID.POH_TROPHY_AMULETOFGLORY_4, 0, 50, 40);
+		visit(house());
+
+		visitAgain(more);
+
+		assertEquals(2, updates().size());
+		assertEquals(List.of("house-layout"), changes(1));
+		assertEquals(2, pieces("AMULET_OF_GLORY").size());
+	}
+
+	@Test
+	public void anotherReadThatFindsNothingMovedSendsNothing()
+	{
+		FakeHouse house = house();
+		visit(house);
+
+		visit.spawn(house.decoration(UNKNOWN_OBJECT, 0, 50, 50));
+		visit.settle();
+
+		assertEquals(1, updates().size());
+	}
+
+	@Test
+	public void layoutIsNotReadInBuildingMode()
+	{
+		visit(house(52));
+		Object before = layout();
+
+		visitBuilding(doorless(53), true);
+
+		assertEquals(1, updates().size());
+		assertEquals(before, layout());
+
+		visitBuilding(house(53), false);
+
+		assertEquals(2, updates().size());
+		assertEquals(List.of("house-layout"), changes(1));
+	}
+
+	@Test
+	public void firstVisitInBuildingModeGivesNoLayout()
+	{
+		visitBuilding(doorless(52), true);
+
+		Map<String, Object> reply = visit.ask("get-house-layout", "house-layout");
+		assertEquals(false, reply.get("available"));
+		assertFalse(reply.containsKey("houseLayout"));
+	}
+
+	@Test
+	public void someoneElsesHouseIsNeverRead()
+	{
+		visit(house(52));
+		Object own = layout();
+		int saves = visit.store.saves;
+
+		// Straight from the player's own house, without a new house key
+		visit.enter(house(53));
+		visit.settle();
+		visit.leave();
+		visit.enter(house(54));
+		visit.settle();
+
+		assertEquals(1, updates().size());
+		assertEquals(saves, visit.store.saves);
+		assertEquals(own, layout());
+	}
+
+	@Test
+	public void leavingBeforeTheHouseStandsStillChangesNothing()
+	{
+		visit(house(52));
+		Object before = layout();
+		int saves = visit.store.saves;
+		visit.leave();
+
+		visit.enterOwn(house(53));
+		visit.tick(1);
+		visit.leave();
+		visit.settle();
+
+		assertEquals(1, updates().size());
+		assertEquals(saves, visit.store.saves);
+		assertEquals(before, layout());
+	}
+
+	@Test
+	public void layoutCanBeAskedForAfterLeaving()
+	{
+		visit(house());
+		Object inside = layout();
+
+		visit.leave();
+
+		assertNotNull(inside);
+		assertEquals(inside, layout());
+	}
+
+	@Test
+	public void replyDoesNotChangeWhenTheHouseIsReadAgain()
+	{
+		visit(house(52));
+		Map<String, Object> reply = visit.ask("get-house-layout", "house-layout");
+		String taken = new Gson().toJson(reply);
+
+		visitAgain(house(53));
+
+		assertNotEquals(reply.get("houseLayout"), layout());
+		assertEquals(taken, new Gson().toJson(reply));
+	}
+
+	@Test
+	public void trapdoorConnectsWithTheLadderBelow()
+	{
+		visit(trapdoor(ObjectID.POH_TRAPDOOR_OAK_7));
+
+		// The stairs and this one
+		assertEquals(2, reader().connections().size());
+		Map<?, ?> connection = connectionDownFrom(ObjectID.POH_TRAPDOOR_OAK_7);
+		assertEquals(List.of(ObjectID.POH_DUNGEON_LADDER_OAK, 0, 5, -4), place(connection.get("lower")));
+		assertEquals(List.of(ObjectID.POH_TRAPDOOR_OAK_7, 1, 10, 1), place(connection.get("upper")));
+	}
+
+	@Test
+	public void openTrapdoorAtTheNextVisitIsSavedButNotAnnounced()
+	{
+		visit(trapdoor(ObjectID.POH_TRAPDOOR_OAK_7));
+
+		visitAgain(trapdoor(ObjectID.POH_TRAPDOOR_OAK_OPEN_7));
+
+		assertEquals(1, updates().size());
+		assertNotNull(connectionDownFrom(ObjectID.POH_TRAPDOOR_OAK_OPEN_7));
+	}
+
+	@Test
+	public void openingATrapdoorInTheHouseKeepsOneConnection()
+	{
+		FakeHouse house = ladder();
+		GroundObject closed = house.onGround(ObjectID.POH_TRAPDOOR_OAK_7, 1, 54, 46);
+		visit(house);
+
+		visit.despawn(closed);
+		visit.spawn(house.onGround(ObjectID.POH_TRAPDOOR_OAK_OPEN_7, 1, 54, 46));
+		// A trapdoor alone starts no new read, but this does
+		visit.spawn(house.decoration(UNKNOWN_OBJECT, 0, 50, 50));
+		visit.settle();
+
+		assertEquals(1, updates().size());
+		assertEquals(2, reader().connections().size());
+		assertNotNull(connectionDownFrom(ObjectID.POH_TRAPDOOR_OAK_OPEN_7));
+	}
+
+	/**
+	 * Damages a saved layout, expects it to count as none while every request is still answered, and expects the next
+	 * visit to save a whole one.
+	 */
+	private void countsAsNoLayout(Consumer<JsonObject> damage)
+	{
+		visit(house());
+		Object whole = layout();
+		JsonObject saved = new Gson().fromJson(visit.store.json, JsonObject.class);
+		damage.accept(saved.getAsJsonObject("layout"));
+		visit.store.json = saved.toString();
+		visit.leave();
+
+		for (String request : List.of("get-house-location", "get-teleports", "get-utilities", "get-skilling",
+			"get-storage"))
+		{
+			visit.eventBus.post(new PluginMessage("poh-api", request));
+		}
+		assertFalse(visit.ask("get-all", "all-data").containsKey("houseLayout"));
+		Map<String, Object> reply = visit.ask("get-house-layout", "house-layout");
+		assertEquals(false, reply.get("available"));
+		assertFalse(reply.containsKey("houseLayout"));
+		assertNull(visit.store.load().getLayout());
+
+		visit(house());
+
+		assertEquals(whole, layout());
+		assertEquals(2, updates().size());
+		assertEquals(List.of("house-layout"), changes(1));
+	}
+
+	private static JsonObject first(JsonObject layout, String key)
+	{
+		return layout.getAsJsonArray(key).get(0).getAsJsonObject();
+	}
+
+	private static JsonArray rows(JsonObject layout)
+	{
+		return first(layout, "floors").getAsJsonArray("steps");
+	}
+
+	@Test
+	public void savedLayoutWithoutAStartCountsAsNone()
+	{
+		countsAsNoLayout(layout -> layout.remove("start"));
+	}
+
+	@Test
+	public void savedLayoutWithoutFloorsCountsAsNone()
+	{
+		countsAsNoLayout(layout -> layout.remove("floors"));
+	}
+
+	@Test
+	public void savedLayoutWithAFloorWithoutStepsCountsAsNone()
+	{
+		countsAsNoLayout(layout -> first(layout, "floors").remove("steps"));
+	}
+
+	@Test
+	public void savedLayoutWithARowTooFewCountsAsNone()
+	{
+		countsAsNoLayout(layout -> rows(layout).remove(0));
+	}
+
+	@Test
+	public void savedLayoutWithARowTooShortCountsAsNone()
+	{
+		countsAsNoLayout(layout -> rows(layout).set(0, new JsonPrimitive(rows(layout).get(0).getAsString().substring(2))));
+	}
+
+	@Test
+	public void savedLayoutWithoutPiecesCountsAsNone()
+	{
+		countsAsNoLayout(layout -> layout.remove("pieces"));
+	}
+
+	@Test
+	public void savedLayoutWithAPieceWithoutTilesCountsAsNone()
+	{
+		countsAsNoLayout(layout -> first(layout, "pieces").remove("tiles"));
+	}
+
+	@Test
+	public void savedLayoutWithAPieceWithoutANameCountsAsNone()
+	{
+		countsAsNoLayout(layout -> first(layout, "pieces").remove("name"));
+	}
+
+	@Test
+	public void savedLayoutWithNothingForAPieceCountsAsNone()
+	{
+		countsAsNoLayout(layout -> layout.getAsJsonArray("pieces").set(0, JsonNull.INSTANCE));
+	}
+
+	@Test
+	public void savedLayoutWithNothingForATileCountsAsNone()
+	{
+		countsAsNoLayout(layout -> first(layout, "pieces").getAsJsonArray("tiles").set(0, JsonNull.INSTANCE));
+	}
+
+	@Test
+	public void savedLayoutWithoutConnectionsCountsAsNone()
+	{
+		countsAsNoLayout(layout -> layout.remove("connections"));
+	}
+
+	@Test
+	public void savedLayoutWithAConnectionWithoutALowerEndCountsAsNone()
+	{
+		countsAsNoLayout(layout -> first(layout, "connections").remove("lower"));
+	}
+
+	@Test
+	public void savedLayoutWithAConnectionWithoutAnUpperEndCountsAsNone()
+	{
+		countsAsNoLayout(layout -> first(layout, "connections").remove("upper"));
+	}
+
+	@Test
+	public void savedLayoutWithAnEndWithoutTilesCountsAsNone()
+	{
+		countsAsNoLayout(layout -> first(layout, "connections").getAsJsonObject("upper").remove("tiles"));
 	}
 }

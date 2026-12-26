@@ -1,8 +1,10 @@
 package com.pohapi;
 
 import com.google.gson.Gson;
+import java.awt.Rectangle;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -162,5 +164,46 @@ public class HouseMessagesTest
 		assertEquals(house, HouseStore.parse(gson, gson.toJson(house)));
 		assertTrue(HouseStore.parse(gson, "{\"houseLocation\":\"RELLEKKA\",\"categories\":{}}").getPortalDistances().isEmpty());
 		assertTrue(HouseStore.parse(gson, "{\"portalDistances\":null}").getPortalDistances().isEmpty());
+	}
+
+	/** An exit portal and a staircase up to a second floor. */
+	private static HouseLayout layout()
+	{
+		int[][][] flags = {new int[16][16], new int[16][16]};
+		Rectangle portal = new Rectangle(2, 2, 2, 2);
+		Rectangle stairs = new Rectangle(4, 4, 2, 2);
+		return HouseLayout.build(flags, 0, portal,
+			List.of(new HouseLayout.Placed("EXIT_PORTAL", ObjectID.POH_EXIT_PORTAL, 0, portal, 0)),
+			List.of(new HouseLayout.Placed(null, ObjectID.POH_STAIRS_4, 0, stairs, 0),
+				new HouseLayout.Placed(null, ObjectID.POH_STAIRSTOP_4, 1, stairs, 0)));
+	}
+
+	@Test
+	public void savedDataWithALayoutSurvivesRoundTrip()
+	{
+		Gson gson = new Gson();
+		HouseData house = new HouseData("RELLEKKA", HOUSE.getCategories(), Collections.emptyMap(), layout());
+		String json = gson.toJson(house);
+
+		HouseData loaded = HouseStore.parse(gson, json);
+
+		assertEquals(house, loaded);
+		assertEquals(house.getLayout().ids(), loaded.getLayout().ids());
+		// The ends of a connection have no name, and that is no missing part
+		assertNull(loaded.getLayout().getConnections().get(0).getLower().getName());
+		assertEquals(json, gson.toJson(loaded));
+	}
+
+	@Test
+	public void savedDataWithoutALayoutHasNone()
+	{
+		HouseData house = HouseStore.parse(new Gson(), "{\"houseLocation\":\"RELLEKKA\",\"categories\":{}}");
+
+		PluginMessage reply = HouseMessages.reply(new PluginMessage("poh-api", "get-house-layout"), house);
+		assertEquals("house-layout", reply.getName());
+		assertEquals(false, reply.getData().get("available"));
+		assertFalse(reply.getData().containsKey("houseLayout"));
+		PluginMessage all = HouseMessages.reply(new PluginMessage("poh-api", "get-all"), house);
+		assertFalse(all.getData().containsKey("houseLayout"));
 	}
 }
