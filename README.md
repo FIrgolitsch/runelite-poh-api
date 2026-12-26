@@ -4,6 +4,7 @@ Detects what is built in your player-owned house and shares it with other RuneLi
 There is nothing to set up: install it and visit your own house once.
 
 - Detects your house location, teleports, pool, altars, and skilling and storage furniture.
+- Shares where you can walk in your house, how its floors connect and where the furniture stands.
 - Remembers the result for each account.
 - Shows a chat reminder at login until you have visited your house. You can turn this off in the settings.
 - Only saves your own house, never one you visit.
