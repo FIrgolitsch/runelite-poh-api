@@ -71,7 +71,7 @@ The reply is `guide-status`, with `target`, `destination` if you sent one, and `
 | `unknown-destination` | The target does not have that destination |
 | `disabled` | The player turned this off in the settings |
 
-Paths ignore closed doors.
+Paths and distances ignore doors, open or closed, and never leave the plot of the house.
 
 ```java
 eventBus.post(new PluginMessage("poh-api", "path", Map.of("target", "BARROWS", "requestId", "my-plugin")));

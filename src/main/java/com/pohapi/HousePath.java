@@ -59,6 +59,36 @@ final class HousePath
 	}
 
 	/**
+	 * Puts a wall back that removing something else on the same edge took away, on both sides of it.
+	 *
+	 * @param original the flags before anything was removed. Nothing is added that was not in them
+	 * @param orientation as in WallObject: 1 west, 2 north, 4 east, 8 south
+	 */
+	static void keepWall(int[][] flags, int[][] original, int x, int y, int orientation)
+	{
+		if ((orientation & 1) != 0)
+		{
+			keep(flags, original, x, y, BLOCK_MOVEMENT_WEST);
+			keep(flags, original, x - 1, y, BLOCK_MOVEMENT_EAST);
+		}
+		if ((orientation & 2) != 0)
+		{
+			keep(flags, original, x, y, BLOCK_MOVEMENT_NORTH);
+			keep(flags, original, x, y + 1, BLOCK_MOVEMENT_SOUTH);
+		}
+		if ((orientation & 4) != 0)
+		{
+			keep(flags, original, x, y, BLOCK_MOVEMENT_EAST);
+			keep(flags, original, x + 1, y, BLOCK_MOVEMENT_WEST);
+		}
+		if ((orientation & 8) != 0)
+		{
+			keep(flags, original, x, y, BLOCK_MOVEMENT_SOUTH);
+			keep(flags, original, x, y - 1, BLOCK_MOVEMENT_NORTH);
+		}
+	}
+
+	/**
 	 * Returns the tiles to walk to stand on or next to the target, without the start tile, or null if there is no way.
 	 */
 	static List<Point> find(int[][] flags, Point start, Rectangle target)
@@ -182,6 +212,14 @@ final class HousePath
 		if (inside(flags, x, y))
 		{
 			flags[x][y] &= ~flag;
+		}
+	}
+
+	private static void keep(int[][] flags, int[][] original, int x, int y, int flag)
+	{
+		if (inside(flags, x, y))
+		{
+			flags[x][y] |= original[x][y] & flag;
 		}
 	}
 

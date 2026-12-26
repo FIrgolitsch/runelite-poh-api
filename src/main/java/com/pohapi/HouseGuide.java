@@ -2,6 +2,7 @@ package com.pohapi;
 
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
@@ -19,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.CollisionData;
+import net.runelite.api.CollisionDataFlag;
 import net.runelite.api.Constants;
 import net.runelite.api.GameObject;
 import net.runelite.api.NPC;
@@ -42,6 +44,8 @@ class HouseGuide
 	private static final int DEFAULT_SHOW_TICKS = seconds(120);
 	private static final int MAX_SECONDS = 3600;
 	private static final int NEVER = -1;
+	/** In the table of the squares of a scene, one that the game did not load. */
+	private static final int NOT_LOADED = -1;
 
 	private final Client client;
 	private final EventBus eventBus;
@@ -468,15 +472,45 @@ class HouseGuide
 		{
 			return null;
 		}
-		int[][] flags = Arrays.stream(maps[plane].getFlags()).map(int[]::clone).toArray(int[][]::new);
+		int[][] original = maps[plane].getFlags();
+		int[][] flags = Arrays.stream(original).map(int[]::clone).toArray(int[][]::new);
+		// The game loads no ground outside the plot of the house, but the flags there do not block walking
+		int[][] plot = worldView.getInstanceTemplateChunks()[plane];
+		for (int x = 0; x < flags.length; x++)
+		{
+			for (int y = 0; y < flags[x].length; y++)
+			{
+				if (plot[x / Constants.CHUNK_SIZE][y / Constants.CHUNK_SIZE] == NOT_LOADED)
+				{
+					flags[x][y] |= CollisionDataFlag.BLOCK_MOVEMENT_FULL;
+				}
+			}
+		}
+		List<WallObject> others = new ArrayList<>();
 		for (WallObject wall : walls)
 		{
-			if (wall.getPlane() == plane
-				&& Arrays.asList(client.getObjectDefinition(wall.getId()).getActions()).contains("Open"))
+			if (wall.getPlane() != plane)
+			{
+				continue;
+			}
+			List<String> actions = Arrays.asList(client.getObjectDefinition(wall.getId()).getActions());
+			// An open door is in the way where it stands in most house styles, so it is taken out like a closed one
+			if (actions.contains("Open") || actions.contains("Close"))
 			{
 				LocalPoint tile = wall.getLocalLocation();
 				HousePath.removeWall(flags, tile.getSceneX(), tile.getSceneY(), wall.getOrientationA());
 			}
+			else
+			{
+				others.add(wall);
+			}
+		}
+		// A wall on the same edge as a door has the same flags, which were just removed with the door
+		for (WallObject wall : others)
+		{
+			LocalPoint tile = wall.getLocalLocation();
+			HousePath.keepWall(flags, original, tile.getSceneX(), tile.getSceneY(),
+				wall.getOrientationA() | wall.getOrientationB());
 		}
 		return flags;
 	}
