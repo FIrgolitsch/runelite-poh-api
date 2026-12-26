@@ -101,6 +101,16 @@ public class HouseWalkingTest
 	}
 
 	@Test
+	public void secondSideOfACornerWallStillBlocksOnTheEdgeOfADoor()
+	{
+		wallWithDoorway();
+		house.closedDoor(0, 47, 44, FakeHouse.EAST);
+		// One object along the south and west sides of 48,44. Its second side is on the door's edge
+		house.cornerWall(0, 48, 44, FakeHouse.SOUTH, FakeHouse.WEST);
+		assertEquals(-1, tilesToGlory());
+	}
+
+	@Test
 	public void cannotWalkAroundOverGroundThatIsNotLoaded()
 	{
 		wallWithDoorway();

@@ -70,6 +70,8 @@ final class FakeHouse
 	private int playerY;
 	private int drawnX;
 	private int drawnY;
+	/** How many objects have been made for this scene. */
+	private int made;
 
 	private final CollisionData[] collisionMaps = Arrays.stream(flags)
 		.map(floor -> fake(CollisionData.class, Map.of("getFlags", arguments -> floor)))
@@ -211,15 +213,32 @@ final class FakeHouse
 	{
 		if (solid)
 		{
-			int dx = side == WEST ? -1 : side == EAST ? 1 : 0;
-			int dy = side == SOUTH ? -1 : side == NORTH ? 1 : 0;
-			int opposite = side == WEST ? EAST : side == EAST ? WEST : side == NORTH ? SOUTH : NORTH;
-			flag(floor, x, y, movementFlag(side));
-			flag(floor, x + dx, y + dy, movementFlag(opposite));
+			block(floor, x, y, side);
 		}
 		Map<String, Function<Object[], Object>> answers = placed(id, floor, x, y);
 		answers.put("getOrientationA", arguments -> side);
 		return add(fake(WallObject.class, answers));
+	}
+
+	/** A wall along two sides of a tile, which is one object with an orientation for each. */
+	WallObject cornerWall(int floor, int x, int y, int side, int secondSide)
+	{
+		block(floor, x, y, side);
+		block(floor, x, y, secondSide);
+		Map<String, Function<Object[], Object>> answers = placed(WALL, floor, x, y);
+		answers.put("getOrientationA", arguments -> side);
+		answers.put("getOrientationB", arguments -> secondSide);
+		return add(fake(WallObject.class, answers));
+	}
+
+	/** Blocks the way over one side of a tile, from both of its sides. */
+	private void block(int floor, int x, int y, int side)
+	{
+		int dx = side == WEST ? -1 : side == EAST ? 1 : 0;
+		int dy = side == SOUTH ? -1 : side == NORTH ? 1 : 0;
+		int opposite = side == WEST ? EAST : side == EAST ? WEST : side == NORTH ? SOUTH : NORTH;
+		flag(floor, x, y, movementFlag(side));
+		flag(floor, x + dx, y + dy, movementFlag(opposite));
 	}
 
 	private <T extends TileObject> T add(T object)
@@ -231,7 +250,10 @@ final class FakeHouse
 	/** What every object answers, for one that is on a single tile. */
 	private Map<String, Function<Object[], Object>> placed(int id, int floor, int x, int y)
 	{
+		// The hash code, so that a test decides in which order a set holds the first few objects of a scene
+		int number = ++made;
 		return new HashMap<>(Map.of(
+			"hashCode", arguments -> number,
 			"getId", arguments -> id,
 			"getPlane", arguments -> floor,
 			"getWorldView", arguments -> worldView,
@@ -263,6 +285,11 @@ final class FakeHouse
 	{
 		return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, arguments) ->
 		{
+			Function<Object[], Object> answer = answers.get(method.getName());
+			if (answer != null)
+			{
+				return answer.apply(arguments);
+			}
 			switch (method.getName())
 			{
 				case "equals":
@@ -271,9 +298,9 @@ final class FakeHouse
 					return System.identityHashCode(proxy);
 				case "toString":
 					return "Fake " + type.getSimpleName();
+				default:
+					return emptyValue(method.getReturnType());
 			}
-			Function<Object[], Object> answer = answers.get(method.getName());
-			return answer == null ? emptyValue(method.getReturnType()) : answer.apply(arguments);
 		});
 	}
 

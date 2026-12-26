@@ -45,6 +45,12 @@ public class LayoutEventsTest
 	/** The house with an open doorway and no amulet. The player arrives at 44,47. */
 	private static FakeHouse bare()
 	{
+		return bare(0);
+	}
+
+	/** The same with both ends of the staircase turned that many quarter turns clockwise. */
+	private static FakeHouse bare(int stairsTurned)
+	{
 		FakeHouse house = new FakeHouse();
 		house.rooms(0, 5, 5, 2, 2);
 		house.rooms(1, 5, 6, 1, 1);
@@ -56,8 +62,8 @@ public class LayoutEventsTest
 				house.wall(0, 47, y, FakeHouse.EAST);
 			}
 		}
-		house.object(ObjectID.POH_STAIRS_4, 0, 43, 51, 2, 2, 0);
-		house.object(ObjectID.POH_STAIRSTOP_4, 1, 43, 51, 2, 2, 0);
+		house.object(ObjectID.POH_STAIRS_4, 0, 43, 51, 2, 2, stairsTurned);
+		house.object(ObjectID.POH_STAIRSTOP_4, 1, 43, 51, 2, 2, stairsTurned);
 		house.object(ObjectID.POH_PORTAL_TEAK_WEISS, 1, 41, 54, 1, 1, 0);
 		house.standAt(0, 44, 47);
 		return house;
@@ -115,6 +121,17 @@ public class LayoutEventsTest
 		FakeHouse house = house();
 		house.object(ObjectID.POH_EXIT_PORTAL, 0, 52, 41, 2, 2, 0);
 		house.standAt(0, playerX, playerY);
+		return house;
+	}
+
+	/** A house with two exit portals on one row, put in the scene in the order given. */
+	private static FakeHouse twoExitsOnARow(int firstX, int secondX)
+	{
+		FakeHouse house = new FakeHouse();
+		house.rooms(0, 5, 5, 2, 2);
+		house.object(ObjectID.POH_EXIT_PORTAL, 0, firstX, 45, 2, 2, 0);
+		house.object(ObjectID.POH_EXIT_PORTAL, 0, secondX, 45, 2, 2, 0);
+		house.standAt(0, 44, 47);
 		return house;
 	}
 
@@ -279,6 +296,17 @@ public class LayoutEventsTest
 	}
 
 	@Test
+	public void turnedStaircaseIsUsedFromTheSidesItWasTurnedTo()
+	{
+		visit(bare(1));
+
+		Map<?, ?> connection = reader().connections().get(0);
+		// A quarter turn clockwise: the lower end from the west instead of the south, the upper end from the east
+		assertEquals(List.of(List.of(-2, 6), List.of(-2, 7)), ((Map<?, ?>) connection.get("lower")).get("tiles"));
+		assertEquals(List.of(List.of(1, 6), List.of(1, 7)), ((Map<?, ?>) connection.get("upper")).get("tiles"));
+	}
+
+	@Test
 	public void sameHouseAtTheNextVisitSendsAndSavesNothing()
 	{
 		visit(house());
@@ -345,6 +373,28 @@ public class LayoutEventsTest
 		assertEquals(List.of(List.of(0, 0), List.of(-8, 4)), pieces("EXIT_PORTAL").stream()
 			.map(piece -> List.of(piece.get("x"), piece.get("y")))
 			.collect(Collectors.toList()));
+	}
+
+	@Test
+	public void ofTwoExitPortalsOnOneRowTilesAreCountedFromTheWesternOne()
+	{
+		visit(twoExitsOnARow(44, 52));
+		List<List<Object>> fromTheWest = List.of(List.of(0, 0), List.of(8, 0));
+		assertEquals(fromTheWest, places("EXIT_PORTAL"));
+
+		// The other one is now the first that the plugin comes to
+		visitAgain(twoExitsOnARow(52, 44));
+
+		assertEquals(fromTheWest, places("EXIT_PORTAL"));
+		assertEquals(1, updates().size());
+	}
+
+	/** Returns x and y of every piece of that name. */
+	private List<List<Object>> places(String name)
+	{
+		return pieces(name).stream()
+			.map(piece -> List.<Object>of(piece.get("x"), piece.get("y")))
+			.collect(Collectors.toList());
 	}
 
 	@Test
