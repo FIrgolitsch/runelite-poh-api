@@ -40,7 +40,7 @@ class CurrentHouse
 		/** The town of that house, or null if not known. */
 		private HouseLocation town;
 		/** Of that house. Null unless in another house, or if it could not be read. */
-		@ToString.Exclude // Long, and about someone else's house, which is not to end up in a log file
+		@ToString.Exclude // Long, so left out of the log line
 		private HouseLayout layout;
 	}
 
