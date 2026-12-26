@@ -8,7 +8,8 @@ import java.util.Map;
 
 /**
  * Walks a house from the houseLayout of a message alone, reading it as another plugin would. It knows nothing of the
- * game's walls. A tile is a list of floor, x and y.
+ * game's walls. A tile is a list of floor, x and y. A connection is one tile, from any tile of one end to every tile
+ * of the other.
  */
 final class LayoutReader
 {
@@ -114,16 +115,27 @@ final class LayoutReader
 	static int distance(Map<List<Integer>, Integer> walk, Map<?, ?> place)
 	{
 		int nearest = -1;
-		for (Object entry : (List<?>) place.get("tiles"))
+		for (List<Integer> tile : usedFrom(place))
 		{
-			List<?> tile = (List<?>) entry;
-			Integer tiles = walk.get(List.of(number(place, "floor"), (Integer) tile.get(0), (Integer) tile.get(1)));
+			Integer tiles = walk.get(tile);
 			if (tiles != null && (nearest < 0 || tiles < nearest))
 			{
 				nearest = tiles;
 			}
 		}
 		return nearest;
+	}
+
+	/** Returns the tiles a piece or one end of a connection can be used from. */
+	private static List<List<Integer>> usedFrom(Map<?, ?> place)
+	{
+		List<List<Integer>> tiles = new ArrayList<>();
+		for (Object entry : (List<?>) place.get("tiles"))
+		{
+			List<?> tile = (List<?>) entry;
+			tiles.add(List.of(number(place, "floor"), (Integer) tile.get(0), (Integer) tile.get(1)));
+		}
+		return tiles;
 	}
 
 	/** Returns the tiles one tile away. */
@@ -136,6 +148,19 @@ final class LayoutReader
 			if ((bits & 1 << i) != 0)
 			{
 				neighbours.add(List.of(tile.get(0), tile.get(1) + STEPS[i][0], tile.get(2) + STEPS[i][1]));
+			}
+		}
+		for (Map<?, ?> connection : connections())
+		{
+			List<List<Integer>> lower = usedFrom((Map<?, ?>) connection.get("lower"));
+			List<List<Integer>> upper = usedFrom((Map<?, ?>) connection.get("upper"));
+			if (lower.contains(tile))
+			{
+				neighbours.addAll(upper);
+			}
+			if (upper.contains(tile))
+			{
+				neighbours.addAll(lower);
 			}
 		}
 		return neighbours;

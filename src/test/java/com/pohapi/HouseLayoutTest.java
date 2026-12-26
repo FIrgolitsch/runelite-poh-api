@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import net.runelite.api.CollisionDataFlag;
 import net.runelite.api.gameval.ObjectID;
 import static org.junit.Assert.assertEquals;
@@ -274,6 +275,7 @@ public class HouseLayoutTest
 
 		assertEquals(2, house.getFloors().size());
 		assertEquals(2, house.getPieces().size());
+		assertEquals(1, house.getConnections().size());
 		assertEquals(house, elsewhere);
 		assertEquals(house.ids(), elsewhere.ids());
 	}
@@ -298,8 +300,9 @@ public class HouseLayoutTest
 	{
 		Map<?, ?> layout = message(house(0, 0, 0));
 
-		// There is a tile to reach, so every depth is there
+		// There is a tile to reach from and a connection with one, so every depth is there
 		assertNotEquals(List.of(), new LayoutReader(layout).pieces().get(0).get("tiles"));
+		assertNotEquals(List.of(), end(new LayoutReader(layout).connections().get(0), "upper").get("tiles"));
 		assertUnmodifiable("houseLayout", layout);
 	}
 
@@ -313,6 +316,278 @@ public class HouseLayoutTest
 		assertEquals(Map.of(), data);
 	}
 
+	@Test
+	public void knowsTheObjectsThatLeadToAnotherFloor()
+	{
+		Map<HouseConnector, List<Integer>> objects = Map.of(
+			HouseConnector.STAIRS, List.of(ObjectID.POH_STAIRS_3, ObjectID.POH_STAIRS_4, ObjectID.POH_STAIRS_5),
+			HouseConnector.STAIRS_TOP,
+			List.of(ObjectID.POH_STAIRSTOP_3, ObjectID.POH_STAIRSTOP_4, ObjectID.POH_STAIRSTOP_5),
+			HouseConnector.SPIRAL_STAIRS, List.of(ObjectID.POH_SPIRALSTAIRS, ObjectID.POH_SPIRALSTAIRS_2),
+			HouseConnector.DUNGEON_ENTRANCE, List.of(ObjectID.POH_CRUDE_GARDEN_CENTREPIECE5),
+			HouseConnector.LADDER,
+			List.of(ObjectID.POH_DUNGEON_LADDER_OAK, ObjectID.POH_DUNGEON_LADDER_TEAK, ObjectID.POH_DUNGEON_LADDER_MAG),
+			HouseConnector.TRAPDOOR,
+			List.of(ObjectID.POH_TRAPDOOR_OAK_7, ObjectID.POH_TRAPDOOR_TEAK_7, ObjectID.POH_TRAPDOOR_MAG_7,
+				ObjectID.POH_TRAPDOOR_OAK_OPEN_7, ObjectID.POH_TRAPDOOR_TEAK_OPEN_7,
+				ObjectID.POH_TRAPDOOR_MAG_OPEN_7));
+
+		objects.forEach((kind, ids) -> ids.forEach(id -> assertEquals(kind, HouseConnector.fromObjectId(id))));
+		assertEquals(18, IntStream.range(0, 100_000).filter(id -> HouseConnector.fromObjectId(id) != null).count());
+		assertEquals(List.of(HouseConnector.STAIRS, HouseConnector.SPIRAL_STAIRS, HouseConnector.LADDER),
+			Arrays.stream(HouseConnector.values()).filter(HouseConnector::isUp).collect(Collectors.toList()));
+		assertEquals(List.of(HouseConnector.STAIRS_TOP, HouseConnector.SPIRAL_STAIRS, HouseConnector.DUNGEON_ENTRANCE,
+			HouseConnector.TRAPDOOR),
+			Arrays.stream(HouseConnector.values()).filter(HouseConnector::isDown).collect(Collectors.toList()));
+	}
+
+	@Test
+	public void straightStaircaseIsUsedFromOneSideThatTurnsWithIt()
+	{
+		// The tiles beside each side of a staircase of 2 by 2 on the scene tiles 4,4 to 5,5
+		List<List<Integer>> south = List.of(tile(3, 2), tile(4, 2));
+		List<List<Integer>> west = List.of(tile(2, 3), tile(2, 4));
+		List<List<Integer>> north = List.of(tile(3, 5), tile(4, 5));
+		List<List<Integer>> east = List.of(tile(5, 3), tile(5, 4));
+		// By quarter turns clockwise
+		List<List<List<Integer>>> lower = List.of(south, west, north, east);
+		List<List<List<Integer>>> upper = List.of(north, east, south, west);
+		Rectangle stairs = new Rectangle(4, 4, 2, 2);
+		int[][][] flags = {openFloor(), openFloor()};
+		block(flags[0], stairs);
+		block(flags[1], stairs);
+
+		for (int turns = 0; turns < 4; turns++)
+		{
+			Map<?, ?> connection = onlyConnection(connected(flags,
+				connector(ObjectID.POH_STAIRS_4, 0, stairs, turns),
+				connector(ObjectID.POH_STAIRSTOP_4, 1, stairs, turns)));
+
+			assertEquals("lower, turned " + turns, lower.get(turns), end(connection, "lower").get("tiles"));
+			assertEquals("upper, turned " + turns, upper.get(turns), end(connection, "upper").get("tiles"));
+		}
+	}
+
+	@Test
+	public void spiralStaircaseAndDungeonEntranceAreUsedFromEverySide()
+	{
+		Rectangle place = new Rectangle(4, 4, 2, 2);
+		int[][][] flags = {openFloor(), openFloor()};
+		block(flags[0], place);
+		block(flags[1], place);
+		List<List<Integer>> around = List.of(tile(3, 2), tile(4, 2), tile(2, 3), tile(5, 3), tile(2, 4), tile(5, 4),
+			tile(3, 5), tile(4, 5));
+
+		// Turned, which does not matter for these
+		Map<?, ?> connection = onlyConnection(connected(flags,
+			connector(ObjectID.POH_SPIRALSTAIRS, 0, place, 1),
+			connector(ObjectID.POH_CRUDE_GARDEN_CENTREPIECE5, 1, place, 1)));
+
+		assertEquals(around, end(connection, "lower").get("tiles"));
+		assertEquals(around, end(connection, "upper").get("tiles"));
+	}
+
+	@Test
+	public void ladderAndTrapdoorAreUsedFromEverySideAndTheTrapdoorFromItsOwnTile()
+	{
+		Rectangle ladder = new Rectangle(5, 5, 1, 1);
+		Rectangle trapdoor = new Rectangle(7, 5, 1, 1);
+		int[][][] flags = {openFloor(), openFloor()};
+		// A trapdoor lies flat, so it is not in the way
+		block(flags[0], ladder);
+
+		Map<?, ?> connection = onlyConnection(connected(flags,
+			connector(ObjectID.POH_DUNGEON_LADDER_OAK, 0, ladder, 0),
+			connector(ObjectID.POH_TRAPDOOR_OAK_7, 1, trapdoor, 0)));
+
+		assertEquals(List.of(tile(4, 3), tile(3, 4), tile(5, 4), tile(4, 5)), end(connection, "lower").get("tiles"));
+		assertEquals(List.of(tile(6, 3), tile(5, 4), tile(6, 4), tile(7, 4), tile(6, 5)),
+			end(connection, "upper").get("tiles"));
+	}
+
+	@Test
+	public void endsPairWhenTheyAreInTheSameRoomOnFloorsAboveEachOther()
+	{
+		int[][][] flags = {new int[24][24], new int[24][24], new int[24][24]};
+
+		assertEquals(1, pairs(flags, 1, new Rectangle(3, 3, 2, 2)));
+		assertEquals(1, pairs(flags, 1, new Rectangle(6, 6, 2, 2)));
+		// The room east of it, the room north of it, two floors up and the same floor
+		assertEquals(0, pairs(flags, 1, new Rectangle(11, 3, 2, 2)));
+		assertEquals(0, pairs(flags, 1, new Rectangle(3, 11, 2, 2)));
+		assertEquals(0, pairs(flags, 2, new Rectangle(3, 3, 2, 2)));
+		assertEquals(0, pairs(flags, 0, new Rectangle(3, 3, 2, 2)));
+	}
+
+	/** A dungeon, a ground floor with the portal and an upstairs, as in a house looked at in the game. */
+	@Test
+	public void staircaseAndDungeonEntranceConnectThreeFloors()
+	{
+		Rectangle stairs = new Rectangle(4, 4, 2, 2);
+		Rectangle entrance = new Rectangle(12, 4, 2, 2);
+		int[][][] flags = {new int[24][12], new int[24][12], new int[24][12]};
+		block(flags[0], entrance);
+		block(flags[1], entrance);
+		block(flags[1], stairs);
+		block(flags[2], stairs);
+		block(flags[1], PORTAL);
+
+		HouseLayout layout = HouseLayout.build(flags, 1, PORTAL, Collections.emptyList(), List.of(
+			connector(ObjectID.POH_STAIRS_4, 1, stairs, 0),
+			connector(ObjectID.POH_STAIRSTOP_4, 2, stairs, 0),
+			connector(ObjectID.POH_CRUDE_GARDEN_CENTREPIECE5, 1, entrance, 1),
+			connector(ObjectID.POH_SPIRALSTAIRS, 0, entrance, 1)));
+
+		List<Map<?, ?>> connections = new LayoutReader(message(layout)).connections();
+		assertEquals(2, connections.size());
+		// From the lowest floor up, and the ends have no name
+		List<List<Integer>> around = List.of(tile(11, 2), tile(12, 2), tile(10, 3), tile(13, 3), tile(10, 4),
+			tile(13, 4), tile(11, 5), tile(12, 5));
+		assertEquals(Map.of("id", ObjectID.POH_SPIRALSTAIRS, "floor", -1, "x", 11, "y", 3, "width", 2, "height", 2,
+			"tiles", around), end(connections.get(0), "lower"));
+		assertEquals(Map.of("id", ObjectID.POH_CRUDE_GARDEN_CENTREPIECE5, "floor", 0, "x", 11, "y", 3, "width", 2,
+			"height", 2, "tiles", around), end(connections.get(0), "upper"));
+		assertEquals(Map.of("id", ObjectID.POH_STAIRS_4, "floor", 0, "x", 3, "y", 3, "width", 2, "height", 2,
+			"tiles", List.of(tile(3, 2), tile(4, 2))), end(connections.get(1), "lower"));
+		assertEquals(Map.of("id", ObjectID.POH_STAIRSTOP_4, "floor", 1, "x", 3, "y", 3, "width", 2, "height", 2,
+			"tiles", List.of(tile(3, 5), tile(4, 5))), end(connections.get(1), "upper"));
+		assertEquals(List.of(ObjectID.POH_SPIRALSTAIRS, ObjectID.POH_CRUDE_GARDEN_CENTREPIECE5, ObjectID.POH_STAIRS_4,
+			ObjectID.POH_STAIRSTOP_4), layout.ids());
+	}
+
+	@Test
+	public void spiralStaircaseOnThreeFloorsConnectsEachWithTheNext()
+	{
+		Rectangle place = new Rectangle(4, 4, 2, 2);
+		int[][][] flags = {openFloor(), openFloor(), openFloor()};
+		for (int[][] floor : flags)
+		{
+			block(floor, place);
+		}
+
+		HouseLayout layout = connected(flags,
+			connector(ObjectID.POH_SPIRALSTAIRS_2, 2, place, 0),
+			connector(ObjectID.POH_SPIRALSTAIRS_2, 0, place, 0),
+			connector(ObjectID.POH_SPIRALSTAIRS_2, 1, place, 0));
+
+		assertEquals(List.of(List.of(0, 1), List.of(1, 2)), layout.getConnections().stream()
+			.map(connection -> List.of(connection.getLower().getFloor(), connection.getUpper().getFloor()))
+			.collect(Collectors.toList()));
+	}
+
+	@Test
+	public void trapdoorAndLadderConnectAndOpeningTheTrapdoorLeavesTheLayoutEqual()
+	{
+		// Other tiles of the same room
+		Rectangle ladder = new Rectangle(2, 6, 1, 1);
+		Rectangle trapdoor = new Rectangle(6, 2, 1, 1);
+		int[][][] flags = {openFloor(), openFloor()};
+		block(flags[0], ladder);
+		List<HouseLayout.Placed> pieces = List.of(piece(ObjectID.POH_PORTAL_TEAK_WEISS, 0, new Rectangle(9, 9, 1, 1)));
+
+		HouseLayout closed = HouseLayout.build(flags, 0, PORTAL, pieces, List.of(
+			connector(ObjectID.POH_DUNGEON_LADDER_TEAK, 0, ladder, 0),
+			connector(ObjectID.POH_TRAPDOOR_TEAK_7, 1, trapdoor, 0)));
+		HouseLayout opened = HouseLayout.build(flags, 0, PORTAL, pieces, List.of(
+			connector(ObjectID.POH_DUNGEON_LADDER_TEAK, 0, ladder, 0),
+			connector(ObjectID.POH_TRAPDOOR_TEAK_OPEN_7, 1, trapdoor, 0)));
+
+		assertEquals(1, closed.getConnections().size());
+		assertEquals(closed, opened);
+		assertEquals(List.of(ObjectID.POH_PORTAL_TEAK_WEISS, ObjectID.POH_DUNGEON_LADDER_TEAK,
+			ObjectID.POH_TRAPDOOR_TEAK_7), closed.ids());
+		assertEquals(List.of(ObjectID.POH_PORTAL_TEAK_WEISS, ObjectID.POH_DUNGEON_LADDER_TEAK,
+			ObjectID.POH_TRAPDOOR_TEAK_OPEN_7), opened.ids());
+	}
+
+	@Test
+	public void connectionsAreSortedByTheirLowerEnd()
+	{
+		List<HouseLayout.Placed> connectors = new ArrayList<>();
+		// In three rooms, the northern one first
+		for (Point room : List.of(new Point(4, 12), new Point(12, 4), new Point(4, 4)))
+		{
+			connectors.add(connector(ObjectID.POH_STAIRS_3, 0, new Rectangle(room.x, room.y, 2, 2), 0));
+			connectors.add(connector(ObjectID.POH_STAIRSTOP_3, 1, new Rectangle(room.x, room.y, 2, 2), 0));
+		}
+		int[][][] flags = {new int[24][24], new int[24][24]};
+
+		HouseLayout layout = HouseLayout.build(flags, 0, PORTAL, Collections.emptyList(), connectors);
+
+		assertEquals(List.of(tile(3, 3), tile(11, 3), tile(3, 11)), layout.getConnections().stream()
+			.map(connection -> tile(connection.getLower().getX(), connection.getLower().getY()))
+			.collect(Collectors.toList()));
+	}
+
+	@Test
+	public void readerWalksUpTheStairsAndBackDown()
+	{
+		Rectangle stairs = new Rectangle(4, 4, 2, 2);
+		int[][][] flags = {openFloor(), openFloor()};
+		block(flags[0], stairs);
+		block(flags[1], stairs);
+		// Upstairs, a portal in the open and one with walls all around
+		block(flags[1], new Rectangle(10, 6, 1, 1));
+		block(flags[1], new Rectangle(8, 9, 1, 1));
+		wallAround(flags[1], 8, 9);
+		LayoutReader reader = new LayoutReader(message(HouseLayout.build(flags, 0, PORTAL, List.of(
+			piece(ObjectID.POH_PORTAL_TEAK_WEISS, 1, new Rectangle(10, 6, 1, 1)),
+			piece(ObjectID.POH_PORTAL_TEAK_LUMBRIDGE, 1, new Rectangle(8, 9, 1, 1))), List.of(
+			connector(ObjectID.POH_STAIRS_4, 0, stairs, 0),
+			connector(ObjectID.POH_STAIRSTOP_4, 1, stairs, 0)))));
+
+		Map<List<Integer>, Integer> walk = reader.walk(reader.start());
+
+		// 3 tiles east to the foot of the stairs, 1 up, and 4 east from their head to the tile beside the portal
+		assertEquals(8, LayoutReader.distance(walk, reader.pieces().get(0)));
+		assertEquals("LUMBRIDGE", reader.pieces().get(1).get("name"));
+		assertEquals(-1, LayoutReader.distance(walk, reader.pieces().get(1)));
+		// The same way back, from the tile beside the portal upstairs to the start
+		assertEquals(Integer.valueOf(8), reader.walk(List.of(1, 8, 5)).get(reader.start()));
+	}
+
+	@Test
+	public void staircaseIntoAFloorThatIsNotLoadedConnectsNothing()
+	{
+		Rectangle stairs = new Rectangle(4, 4, 2, 2);
+
+		HouseLayout layout = connected(new int[][][]{openFloor(), null},
+			connector(ObjectID.POH_STAIRS_4, 0, stairs, 0),
+			connector(ObjectID.POH_STAIRSTOP_4, 1, stairs, 0));
+
+		assertEquals(List.of(), layout.getConnections());
+	}
+
+	/** The layout of these floors with these connectors, counted from the first floor. */
+	private static HouseLayout connected(int[][][] flags, HouseLayout.Placed... connectors)
+	{
+		return HouseLayout.build(flags, 0, PORTAL, Collections.emptyList(), Arrays.asList(connectors));
+	}
+
+	private static HouseLayout.Placed connector(int id, int plane, Rectangle area, int rotation)
+	{
+		return new HouseLayout.Placed(null, id, plane, area, rotation);
+	}
+
+	/** The number of connections between a staircase on the first floor and a top placed as given. */
+	private static int pairs(int[][][] flags, int plane, Rectangle top)
+	{
+		return connected(flags, connector(ObjectID.POH_STAIRS_4, 0, new Rectangle(3, 3, 2, 2), 0),
+			connector(ObjectID.POH_STAIRSTOP_4, plane, top, 0)).getConnections().size();
+	}
+
+	private static Map<?, ?> onlyConnection(HouseLayout layout)
+	{
+		List<Map<?, ?>> connections = new LayoutReader(message(layout)).connections();
+		assertEquals(1, connections.size());
+		return connections.get(0);
+	}
+
+	private static Map<?, ?> end(Map<?, ?> connection, String name)
+	{
+		return (Map<?, ?>) connection.get(name);
+	}
+
 	/** A house of two floors, drawn that many tiles east and north and that many scene floors up. */
 	private static HouseLayout house(int east, int north, int up)
 	{
@@ -323,13 +598,17 @@ public class HouseLayoutTest
 		Rectangle portal = new Rectangle(1 + east, 1 + north, 2, 2);
 		block(ground, portal);
 		wallEast(ground, 7 + east, 2 + north);
+		Rectangle stairs = new Rectangle(4 + east, 4 + north, 2, 2);
+		block(ground, stairs);
+		block(upstairs, stairs);
 		int[][][] flags = new int[4][][];
 		flags[up] = ground;
 		flags[up + 1] = upstairs;
 		return HouseLayout.build(flags, up, portal, List.of(
 			piece(ObjectID.POH_TROPHY_AMULETOFGLORY_4, up, new Rectangle(10 + east, 3 + north, 1, 1)),
-			piece(ObjectID.POH_PORTAL_TEAK_WEISS, up + 1, new Rectangle(5 + east, 6 + north, 1, 1))),
-			Collections.emptyList());
+			piece(ObjectID.POH_PORTAL_TEAK_WEISS, up + 1, new Rectangle(5 + east, 6 + north, 1, 1))), List.of(
+			connector(ObjectID.POH_STAIRS_4, up, stairs, 0),
+			connector(ObjectID.POH_STAIRSTOP_4, up + 1, stairs, 0)));
 	}
 
 	/** An open floor of 12 by 12 tiles with the portal on it. */

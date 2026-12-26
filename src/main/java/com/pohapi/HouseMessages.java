@@ -138,7 +138,7 @@ final class HouseMessages
 		values.put("start", spot(layout.getStart()));
 		values.put("floors", list(layout.getFloors(), HouseMessages::floor));
 		values.put("pieces", list(layout.getPieces(), HouseMessages::piece));
-		values.put("connections", Collections.emptyList());
+		values.put("connections", list(layout.getConnections(), HouseMessages::connection));
 		data.put("houseLayout", Collections.unmodifiableMap(values));
 	}
 
@@ -177,6 +177,14 @@ final class HouseMessages
 		values.put("width", piece.getWidth());
 		values.put("height", piece.getHeight());
 		values.put("tiles", list(piece.getTiles(), HouseMessages::copy));
+		return Collections.unmodifiableMap(values);
+	}
+
+	private static Map<String, Object> connection(HouseLayout.Connection connection)
+	{
+		Map<String, Object> values = new HashMap<>();
+		values.put("lower", piece(connection.getLower()));
+		values.put("upper", piece(connection.getUpper()));
 		return Collections.unmodifiableMap(values);
 	}
 

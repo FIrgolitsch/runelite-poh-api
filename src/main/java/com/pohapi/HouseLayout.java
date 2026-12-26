@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -24,6 +25,9 @@ import lombok.Value;
 @NoArgsConstructor
 class HouseLayout
 {
+	/** Tiles along each side of a room. */
+	private static final int ROOM = 8;
+
 	/** By floor, then from south to north, then from west to east. */
 	private static final Comparator<Piece> PLACE = Comparator.comparingInt(Piece::getFloor)
 		.thenComparingInt(Piece::getY)
@@ -109,10 +113,16 @@ class HouseLayout
 		int rotation;
 	}
 
-	/** The object IDs of the pieces, in their order. Two equal layouts can differ in these. */
+	/**
+	 * The object IDs of the pieces, then of the lower and upper end of every connection, in their order. Two equal
+	 * layouts can differ in these.
+	 */
 	List<Integer> ids()
 	{
-		return pieces.stream().map(Piece::getId).collect(Collectors.toList());
+		return Stream.concat(pieces.stream(),
+				connections.stream().flatMap(connection -> Stream.of(connection.getLower(), connection.getUpper())))
+			.map(Piece::getId)
+			.collect(Collectors.toList());
 	}
 
 	/**
@@ -139,14 +149,49 @@ class HouseLayout
 		}
 		for (Placed piece : pieces)
 		{
-			layout.pieces.add(piece(flags[piece.getPlane()], piece, portalPlane, portal));
+			layout.pieces.add(piece(flags[piece.getPlane()], piece, null, portalPlane, portal));
 		}
 		// The objects arrive in another order at every visit. The ID only settles what is otherwise a tie
 		layout.pieces.sort(PLACE.thenComparing(Piece::getName).thenComparingInt(Piece::getId));
+		for (Placed lower : connectors)
+		{
+			for (Placed upper : connectors)
+			{
+				if (leadsTo(flags, lower, upper))
+				{
+					layout.connections.add(new Connection(
+						piece(flags[lower.getPlane()], lower, HouseConnector.fromObjectId(lower.getId()), portalPlane,
+							portal),
+						piece(flags[upper.getPlane()], upper, HouseConnector.fromObjectId(upper.getId()), portalPlane,
+							portal)));
+				}
+			}
+		}
+		layout.connections.sort(
+			Comparator.comparing(Connection::getLower, PLACE).thenComparing(Connection::getUpper, PLACE));
 		return layout;
 	}
 
-	private static Piece piece(int[][] flags, Placed placed, int portalPlane, Rectangle portal)
+	/**
+	 * Whether the first connector leads up to the second: one floor higher in the same room, both floors loaded. Not
+	 * by the tiles they stand on, because a trapdoor and its ladder stand on different ones.
+	 */
+	private static boolean leadsTo(int[][][] flags, Placed lower, Placed upper)
+	{
+		return upper.getPlane() == lower.getPlane() + 1
+			&& upper.getArea().x / ROOM == lower.getArea().x / ROOM
+			&& upper.getArea().y / ROOM == lower.getArea().y / ROOM
+			&& HouseConnector.fromObjectId(lower.getId()).isUp()
+			&& HouseConnector.fromObjectId(upper.getId()).isDown()
+			&& flags[lower.getPlane()] != null && flags[upper.getPlane()] != null;
+	}
+
+	/**
+	 * Describes a piece, or with a connector one end of a connection, which keeps only the tiles that kind is used
+	 * from.
+	 */
+	private static Piece piece(int[][] flags, Placed placed, HouseConnector connector, int portalPlane,
+		Rectangle portal)
 	{
 		Rectangle area = placed.getArea();
 		List<List<Integer>> tiles = new ArrayList<>();
@@ -157,7 +202,9 @@ class HouseLayout
 			{
 				for (int x = area.x - 1; x <= area.x + area.width; x++)
 				{
-					if (HousePath.isOpen(flags, x, y) && HousePath.reaches(flags, new Point(x, y), area))
+					if (HousePath.isOpen(flags, x, y) && HousePath.reaches(flags, new Point(x, y), area)
+						&& (connector == null || connector.isUsedFrom(side(x, area.x, area.width),
+							side(y, area.y, area.height), placed.getRotation())))
 					{
 						tiles.add(List.of(x - portal.x, y - portal.y));
 					}
@@ -166,6 +213,12 @@ class HouseLayout
 		}
 		return new Piece(placed.getName(), placed.getId(), placed.getPlane() - portalPlane, area.x - portal.x,
 			area.y - portal.y, area.width, area.height, tiles);
+	}
+
+	/** Returns -1 if the position lies before the span, 1 if it lies after it and 0 if it lies in it. */
+	private static int side(int position, int from, int length)
+	{
+		return position < from ? -1 : position < from + length ? 0 : 1;
 	}
 
 	/** Returns the steps of a floor, or null if no tile has one. */
