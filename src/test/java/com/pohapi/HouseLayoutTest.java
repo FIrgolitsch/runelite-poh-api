@@ -419,7 +419,7 @@ public class HouseLayoutTest
 		assertEquals(0, pairs(flags, 0, new Rectangle(3, 3, 2, 2)));
 	}
 
-	/** A dungeon, a ground floor with the portal and an upstairs, as in a house looked at in the game. */
+	/** A dungeon, a ground floor with the portal and an upstairs. */
 	@Test
 	public void staircaseAndDungeonEntranceConnectThreeFloors()
 	{
