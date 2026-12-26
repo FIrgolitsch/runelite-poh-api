@@ -65,6 +65,8 @@ final class FakeHouse
 	private int playerFloor;
 	private int playerX;
 	private int playerY;
+	private int drawnX;
+	private int drawnY;
 
 	private final CollisionData[] collisionMaps = Arrays.stream(flags)
 		.map(floor -> fake(CollisionData.class, Map.of("getFlags", arguments -> floor)))
@@ -83,7 +85,7 @@ final class FakeHouse
 
 	private final Player localPlayer = fake(Player.class, Map.of(
 		"getWorldLocation", arguments -> new WorldPoint(base.getX() + playerX, base.getY() + playerY, playerFloor),
-		"getLocalLocation", arguments -> LocalPoint.fromScene(playerX, playerY, worldView)));
+		"getLocalLocation", arguments -> LocalPoint.fromScene(drawnX, drawnY, worldView)));
 
 	final Client client = fake(Client.class, Map.of(
 		"isClientThread", arguments -> true,
@@ -121,6 +123,14 @@ final class FakeHouse
 		playerFloor = floor;
 		playerX = x;
 		playerY = y;
+		drawnAt(x, y);
+	}
+
+	/** Where the client draws the player, which is behind where the server has them while they move. */
+	void drawnAt(int x, int y)
+	{
+		drawnX = x;
+		drawnY = y;
 	}
 
 	/** Adds {@link CollisionDataFlag} bits to a tile. */

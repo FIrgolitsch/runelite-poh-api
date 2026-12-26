@@ -6,6 +6,7 @@ import net.runelite.api.GameState;
 import net.runelite.api.events.CommandExecuted;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.gameval.ObjectID;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import static org.junit.Assert.assertEquals;
 import org.junit.Test;
@@ -76,6 +77,157 @@ public class LayoutTestPluginTest
 		assertEquals(Arrays.asList(lines), visit.chat);
 	}
 
+	/** The player is on each of the tiles for one tick. */
+	private void walk(FakeHouse house, int floor, int[]... tiles)
+	{
+		for (int[] tile : tiles)
+		{
+			house.standAt(floor, tile[0], tile[1]);
+			visit.tick(1);
+		}
+	}
+
+	@Test
+	public void countsTheWalksAndSaysWhereTheStairsLead()
+	{
+		FakeHouse house = house();
+		visit(house);
+		// To the south of the staircase
+		walk(house, 0, new int[]{44, 48}, new int[]{44, 49}, new int[]{44, 50});
+		// Longer than it takes to count the walk as finished, which says it only once
+		visit.tick(5);
+		// Up: the player arrives north of the upper end
+		walk(house, 1, new int[]{44, 53});
+		walk(house, 1, new int[]{45, 54}, new int[]{46, 54});
+		visit.tick(2);
+		// Down, but north of the lower end, where the layout has nobody arrive
+		walk(house, 0, new int[]{43, 53});
+		// Five tiles to a tile three away
+		walk(house, 0, new int[]{43, 54}, new int[]{43, 55}, new int[]{44, 55}, new int[]{45, 54}, new int[]{46, 53});
+		visit.tick(2);
+
+		assertChat(
+			FIRST_LAYOUT,
+			"Walked 3 tiles on floor 0, the layout says 3",
+			"Went up to floor 1: landed on a tile the layout gives for it: yes",
+			"Walked 2 tiles on floor 1, the layout says 2",
+			"Went down to floor 0: landed on a tile the layout gives for it: NO, at -1,8",
+			"Walked 5 tiles on floor 0, the layout says 3");
+	}
+
+	@Test
+	public void takesTwoTicksWithoutMovingAsTheEndOfAWalk()
+	{
+		FakeHouse house = house();
+		visit(house);
+		walk(house, 0, new int[]{44, 48}, new int[]{44, 48}, new int[]{44, 49});
+		visit.tick(1);
+		assertChat(FIRST_LAYOUT);
+		visit.tick(1);
+
+		assertChat(FIRST_LAYOUT, "Walked 2 tiles on floor 0, the layout says 2");
+	}
+
+	@Test
+	public void saysThatTheCountCanBeShortWithRunOn()
+	{
+		FakeHouse house = house();
+		house.varps.put(VarPlayerID.OPTION_RUN, 1);
+		visit(house);
+		// Two tiles in one tick
+		walk(house, 0, new int[]{44, 49});
+		visit.tick(2);
+
+		assertChat(FIRST_LAYOUT,
+			"Walked 2 tiles on floor 0, the layout says 2 (Run is on, so the count can be short)");
+	}
+
+	@Test
+	public void saysThereIsNoWayWhenTheLayoutHasNone()
+	{
+		FakeHouse house = house();
+		boxInTheGlory(house);
+		visit(house);
+		// Into the box, where no walk of the layout leads
+		walk(house, 0, new int[]{52, 44});
+		visit.tick(2);
+
+		assertChat(
+			"POH layout 1: floors 0 (247 tiles), 1 (60 tiles); 1 connections; 2 pieces",
+			"Walked 8 tiles on floor 0, the layout says there is no way");
+	}
+
+	@Test
+	public void saysNothingWhileThePlayerStands()
+	{
+		visit(house());
+		visit.tick(20);
+
+		assertChat(FIRST_LAYOUT);
+	}
+
+	@Test
+	public void forgetsAWalkWhenTheSceneLoads()
+	{
+		FakeHouse house = house();
+		visit(house);
+		walk(house, 0, new int[]{44, 48}, new int[]{44, 49});
+		// The house loads again where it is, as when a RuneLite setting changes
+		visit.enter(house);
+		visit.tick(12);
+		walk(house, 0, new int[]{44, 50});
+		visit.tick(2);
+		// Out in the middle of a walk, and home again
+		walk(house, 0, new int[]{44, 49});
+		visit.leave();
+		visit.tick(5);
+		visit(house);
+
+		assertChat(
+			FIRST_LAYOUT,
+			"POH layout: unchanged, still number 1",
+			"Walked 1 tiles on floor 0, the layout says 1",
+			"POH layout: unchanged, still number 1");
+	}
+
+	@Test
+	public void saysNothingAboutWalkingOutsideAHouse()
+	{
+		visit(house());
+		FakeHouse town = new FakeHouse();
+		town.instance = false;
+		visit.enter(town);
+		walk(town, 0, new int[]{44, 48}, new int[]{44, 49});
+		visit.tick(2);
+
+		assertChat(FIRST_LAYOUT);
+	}
+
+	@Test
+	public void saysNothingAboutWalkingBeforeThereIsALayout()
+	{
+		FakeHouse house = house();
+		house.varbits.put(VarbitID.POH_BUILDING_MODE, 1);
+		visit.enterOwn(house);
+		walk(house, 0, new int[]{44, 48}, new int[]{44, 49});
+		visit.tick(12);
+
+		assertChat("POH layout: none yet");
+	}
+
+	@Test
+	public void takesTheTileTheServerHasThePlayerOn()
+	{
+		FakeHouse house = house();
+		visit(house);
+		house.standAt(1, 44, 53);
+		// The client still draws the player where they climbed from
+		house.drawnAt(44, 50);
+		visit.tick(1);
+
+		assertChat(FIRST_LAYOUT, "Went up to floor 1: landed on a tile the layout gives for it: yes");
+	}
+
 	@Test
 	public void saysWhatTheLayoutHoldsAndHowFarPiecesAre()
 	{
@@ -144,7 +296,8 @@ public class LayoutTestPluginTest
 			goToTown();
 		}
 
-		String saved = "POH layout 1: floors 0 (247 tiles), 1 (60 tiles); 1 connections; 2 pieces (saved at an earlier visit)";
+		String saved = "POH layout 1: floors 0 (247 tiles), 1 (60 tiles); 1 connections; 2 pieces"
+			+ " (saved at an earlier visit)";
 		assertChat(
 			"POH layout: none yet",
 			FIRST_LAYOUT,

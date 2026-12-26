@@ -18,6 +18,7 @@ import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.gameval.ObjectID;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.PluginMessage;
@@ -29,7 +30,9 @@ import org.slf4j.LoggerFactory;
 /**
  * Only loaded by the development client, never released. Reads the layout of the player's house as another plugin
  * would, from the messages alone, and writes in the chat and the log what it holds, so that it can be checked in the
- * game. It only knows the player's own house, so what it says in someone else's means nothing.
+ * game. Each time the player stops after walking there, it says how many tiles they walked and how many the layout has
+ * between the two tiles, and after stairs whether they arrived where the layout says. It only knows the player's own
+ * house, so what it says in someone else's means nothing.
  * <p>
  * ::pohwalk NAME writes the tiles to walk to a piece as the layout has them, beside what POH API answers: from the
  * player's tile in their house, and otherwise from where they arrive in it.
@@ -41,6 +44,8 @@ public class LayoutTestPlugin extends Plugin
 	private static final String REQUEST_ID = "layout-test";
 	/** After logging in, and after an exit portal appears: long enough for POH API to have read the house. */
 	private static final int WAIT_TICKS = 10;
+	/** Without moving, before a walk counts as finished. */
+	private static final int STILL_TICKS = 2;
 	private static final int NEVER = -1;
 
 	@Inject
@@ -63,6 +68,13 @@ public class LayoutTestPlugin extends Plugin
 	private String walkTo;
 	private String walkByLayout;
 
+	/** Where the player was at the last tick, as floor, x and y in the layout, or null if no walk is being counted. */
+	private List<Integer> lastTile;
+	/** Where the walk being counted began, how many tiles it has so far and for how many ticks it has not moved. */
+	private List<Integer> walkStart;
+	private int walked;
+	private int stillTicks;
+
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged event)
 	{
@@ -70,6 +82,7 @@ public class LayoutTestPlugin extends Plugin
 		if (state == GameState.LOADING || state == GameState.LOGIN_SCREEN || state == GameState.HOPPING)
 		{
 			exitPortals.clear();
+			lastTile = null;
 		}
 		if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING)
 		{
@@ -100,10 +113,16 @@ public class LayoutTestPlugin extends Plugin
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
-		if (reportTick == NEVER || client.getTickCount() < reportTick)
+		if (reportTick != NEVER && client.getTickCount() >= reportTick)
 		{
-			return;
+			report();
 		}
+		countWalk();
+	}
+
+	/** Says that there is nothing new, or asks for the layout if there has been none. */
+	private void report()
+	{
 		reportTick = NEVER;
 		if (number == 0)
 		{
@@ -197,6 +216,69 @@ public class LayoutTestPlugin extends Plugin
 			.min(Comparator.naturalOrder())
 			.map(tiles -> tiles + " tiles")
 			.orElse("no way");
+	}
+
+	/**
+	 * Counts the tiles the player moves from tick to tick. A change of floor says where they arrived and starts again
+	 * there: the last step to a staircase and the climb come in one tick, so that walk cannot be counted.
+	 */
+	private void countWalk()
+	{
+		List<Integer> tile = reader == null ? null : playerTile();
+		if (tile == null)
+		{
+			lastTile = null;
+			return;
+		}
+		if (lastTile == null)
+		{
+			startWalk(tile);
+		}
+		else if (!tile.get(0).equals(lastTile.get(0)))
+		{
+			say(floorLine(lastTile.get(0), tile));
+			startWalk(tile);
+		}
+		else if (!tile.equals(lastTile))
+		{
+			// Running moves two tiles in a tick
+			walked += Math.max(Math.abs(tile.get(1) - lastTile.get(1)), Math.abs(tile.get(2) - lastTile.get(2)));
+			stillTicks = 0;
+		}
+		else if (walked > 0 && ++stillTicks == STILL_TICKS)
+		{
+			say(walkLine(tile));
+			startWalk(tile);
+		}
+		lastTile = tile;
+	}
+
+	private void startWalk(List<Integer> tile)
+	{
+		walkStart = tile;
+		walked = 0;
+	}
+
+	/** Returns the tiles of the walk that ends here beside what the layout says for its two ends. */
+	private String walkLine(List<Integer> tile)
+	{
+		Integer byLayout = reader.walk(walkStart).get(tile);
+		String run = client.getVarpValue(VarPlayerID.OPTION_RUN) == 1
+			? " (Run is on, so the count can be short)" : "";
+		return "Walked " + walked + " tiles on floor " + tile.get(0) + ", the layout says "
+			+ (byLayout == null ? "there is no way" : byLayout) + run;
+	}
+
+	/** Returns whether the tile where the player arrived on another floor is one the layout gives for the way there. */
+	private String floorLine(int from, List<Integer> tile)
+	{
+		boolean up = tile.get(0) > from;
+		boolean known = reader.connections().stream()
+			.map(connection -> (Map<?, ?>) connection.get(up ? "upper" : "lower"))
+			.anyMatch(end -> end.get("floor").equals(tile.get(0))
+				&& ((List<?>) end.get("tiles")).contains(tile.subList(1, 3)));
+		return "Went " + (up ? "up" : "down") + " to floor " + tile.get(0) + ": landed on a tile the layout gives for it: "
+			+ (known ? "yes" : "NO, at " + tile.get(1) + "," + tile.get(2));
 	}
 
 	/**
