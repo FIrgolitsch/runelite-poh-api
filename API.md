@@ -68,6 +68,10 @@ more is known about a visited house or it changes, and when POH API is turned of
 
 - `teleports.portalNexusDestinations` is only there once known, and is then what the menu lists.
 - `houseLayout` is read when the house has loaded. It is never saved, and is forgotten when the player leaves.
+- Tiles, floors, pieces, connections and matching tiles to the scene work there as under [House layout](#house-layout).
+  What that section says about `get-house-layout`, saving, building mode and distances from the portal is about the
+  player's own house. In a visited one, distances are only measured from the player, and what its Portal Nexus holds is
+  in `visitedHouse.teleports`, which may not be known.
 - The game does not tell where a visited house is. `houseLocation` is the town of the house portal the player was near
   (within 10 tiles) when the house loaded. It is missing if there was none, and can be wrong if they used another way in
   beside a portal, such as a group ironman teleport.
