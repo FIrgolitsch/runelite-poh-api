@@ -94,10 +94,11 @@ final class HouseMessages
 
 	/**
 	 * Unlike the player's own house, another one is nested, so it cannot be taken for it.
-	 * The categories are null if the player is not in another house, and the town if it is not known.
+	 * The categories are null if the player is not in another house, the town if it is not known, and the layout if it
+	 * could not be read.
 	 */
 	static PluginMessage currentHouse(String name, String state, Map<String, Map<String, Object>> categories,
-		String town, Object requestId)
+		String town, HouseLayout layout, Object requestId)
 	{
 		Map<String, Object> data = new HashMap<>();
 		data.put("state", state);
@@ -112,6 +113,7 @@ final class HouseMessages
 			{
 				house.put("houseLocation", town);
 			}
+			putLayout(house, layout);
 			data.put("visitedHouse", Collections.unmodifiableMap(house));
 		}
 		if (requestId != null)
