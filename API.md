@@ -303,7 +303,8 @@ one step, to each of them. A straight staircase is only used from one side at ea
 side.
 
 To find the walk to a piece, start on `start` or on the tile of the player, follow `steps` and `connections`, and stop
-on one of its `tiles`. Every step is one tile, a diagonal one too.
+on one of its `tiles`. Every step is one tile, a diagonal one too. For a full example that does this from the message
+alone, see [LayoutReader](src/test/java/com/pohapi/LayoutReader.java).
 
 In a house with one exit portal, take the walk from `start` to a piece on the floor of the exit portal that uses no
 connection. Its number of steps is what [`get-distance`](#distance) gives from the portal, or for several pieces of one
