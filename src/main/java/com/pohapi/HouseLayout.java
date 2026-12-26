@@ -1,10 +1,14 @@
 package com.pohapi;
 
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.Value;
 
@@ -20,6 +24,11 @@ import lombok.Value;
 @NoArgsConstructor
 class HouseLayout
 {
+	/** By floor, then from south to north, then from west to east. */
+	private static final Comparator<Piece> PLACE = Comparator.comparingInt(Piece::getFloor)
+		.thenComparingInt(Piece::getY)
+		.thenComparingInt(Piece::getX);
+
 	/** The tile just north of the exit portal that tiles are counted from. */
 	private Spot start;
 	/** From the lowest up. A floor nobody can walk on is left out. */
@@ -62,6 +71,8 @@ class HouseLayout
 	static class Piece
 	{
 		private String name;
+		/** Not part of equality: a lit burner or an opened trapdoor is another object while nothing has moved. */
+		@EqualsAndHashCode.Exclude
 		private int id;
 		private int floor;
 		/** The south-west tile of the footprint. */
@@ -98,6 +109,12 @@ class HouseLayout
 		int rotation;
 	}
 
+	/** The object IDs of the pieces, in their order. Two equal layouts can differ in these. */
+	List<Integer> ids()
+	{
+		return pieces.stream().map(Piece::getId).collect(Collectors.toList());
+	}
+
 	/**
 	 * Builds the layout of a house.
 	 *
@@ -120,7 +137,35 @@ class HouseLayout
 				layout.floors.add(floor);
 			}
 		}
+		for (Placed piece : pieces)
+		{
+			layout.pieces.add(piece(flags[piece.getPlane()], piece, portalPlane, portal));
+		}
+		// The objects arrive in another order at every visit. The ID only settles what is otherwise a tie
+		layout.pieces.sort(PLACE.thenComparing(Piece::getName).thenComparingInt(Piece::getId));
 		return layout;
+	}
+
+	private static Piece piece(int[][] flags, Placed placed, int portalPlane, Rectangle portal)
+	{
+		Rectangle area = placed.getArea();
+		List<List<Integer>> tiles = new ArrayList<>();
+		// A floor that is not loaded has no tile to use it from
+		if (flags != null)
+		{
+			for (int y = area.y - 1; y <= area.y + area.height; y++)
+			{
+				for (int x = area.x - 1; x <= area.x + area.width; x++)
+				{
+					if (HousePath.isOpen(flags, x, y) && HousePath.reaches(flags, new Point(x, y), area))
+					{
+						tiles.add(List.of(x - portal.x, y - portal.y));
+					}
+				}
+			}
+		}
+		return new Piece(placed.getName(), placed.getId(), placed.getPlane() - portalPlane, area.x - portal.x,
+			area.y - portal.y, area.width, area.height, tiles);
 	}
 
 	/** Returns the steps of a floor, or null if no tile has one. */

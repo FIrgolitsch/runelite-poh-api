@@ -1,5 +1,6 @@
 package com.pohapi;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,34 @@ final class HouseTargets
 			}
 		}
 		return null;
+	}
+
+	/** Returns the target names the object counts as, or an empty list if it is no target. */
+	static List<String> names(int objectId)
+	{
+		if (HouseScanner.isExitPortal(objectId))
+		{
+			return List.of(EXIT_PORTAL);
+		}
+		List<String> names = new ArrayList<>();
+		HousePortal portal = HousePortal.fromObjectId(objectId);
+		if (portal != null)
+		{
+			names.add(portal.name());
+		}
+		HouseFurniture furniture = HouseFurniture.fromObjectId(objectId);
+		if (furniture != null)
+		{
+			names.add(furniture.name());
+		}
+		for (HouseTransport transport : HouseTransport.values())
+		{
+			if (Arrays.stream(transport.getObjectIds()).anyMatch(id -> id == objectId))
+			{
+				names.add(transport.name());
+			}
+		}
+		return names;
 	}
 
 	static boolean isNexus(int objectId)
