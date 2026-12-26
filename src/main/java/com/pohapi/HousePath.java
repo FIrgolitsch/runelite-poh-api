@@ -159,6 +159,33 @@ final class HousePath
 		return distances;
 	}
 
+	/** Returns whether a player can stand on the tile. */
+	static boolean isOpen(int[][] flags, int x, int y)
+	{
+		return inside(flags, x, y) && (flags[x][y] & BLOCKED) == 0;
+	}
+
+	/**
+	 * Returns the steps that can be taken from the tile, or 0 if nobody can stand on it. The bits, from the lowest, are
+	 * west, east, south, north, south-west, south-east, north-west and north-east.
+	 */
+	static int steps(int[][] flags, int x, int y)
+	{
+		if (!isOpen(flags, x, y))
+		{
+			return 0;
+		}
+		int steps = 0;
+		for (int i = 0; i < STEPS.length; i++)
+		{
+			if (inside(flags, x + STEPS[i][0], y + STEPS[i][1]) && canStep(flags, x, y, STEPS[i][0], STEPS[i][1]))
+			{
+				steps |= 1 << i;
+			}
+		}
+		return steps;
+	}
+
 	/** Returns the distance to stand on or next to the target, or -1 if there is no way. */
 	static int distance(int[][] flags, int[][] distances, Rectangle target)
 	{
@@ -177,7 +204,8 @@ final class HousePath
 		return nearest;
 	}
 
-	private static boolean reaches(int[][] flags, Point tile, Rectangle target)
+	/** Returns whether the target can be used from the tile: it covers the tile, or lies beside it with no wall between. */
+	static boolean reaches(int[][] flags, Point tile, Rectangle target)
 	{
 		if (target.contains(tile))
 		{
