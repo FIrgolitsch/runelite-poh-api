@@ -31,8 +31,8 @@ import org.slf4j.LoggerFactory;
  * Only loaded by the development client, never released. Reads the layout of the player's house as another plugin
  * would, from the messages alone, and writes in the chat and the log what it holds, so that it can be checked in the
  * game. Each time the player stops after walking there, it says how many tiles they walked and how many the layout has
- * between the two tiles, and after stairs whether they arrived where the layout says. It only knows the player's own
- * house, so what it says in someone else's means nothing.
+ * between the two tiles, and after stairs whether they arrived where the layout says. In someone else's house it says
+ * what that house's layout holds, and measures all of this against that one instead of the player's own.
  * <p>
  * ::pohwalk NAME writes the tiles to walk to a piece as the layout has them, beside what POH API answers: from the
  * player's tile in their house, and otherwise from where they arrive in it.
@@ -64,6 +64,11 @@ public class LayoutTestPlugin extends Plugin
 	private int number;
 	/** Of the last layout, or null if there is none. */
 	private LayoutReader reader;
+	/** Whether POH API last said that the player is in someone else's house. */
+	private boolean visiting;
+	/** Of that house and the line said about it, or null if not in one that has a layout. */
+	private LayoutReader visited;
+	private String visitedLine;
 	/** The piece of the last ::pohwalk and what the layout says of it, until POH API has answered. */
 	private String walkTo;
 	private String walkByLayout;
@@ -124,6 +129,11 @@ public class LayoutTestPlugin extends Plugin
 	private void report()
 	{
 		reportTick = NEVER;
+		// The exit portal that appeared is someone else's, so the player's own layout has nothing to say
+		if (visiting)
+		{
+			return;
+		}
 		if (number == 0)
 		{
 			eventBus.post(new PluginMessage("poh-api", "get-house-layout", Map.of("requestId", REQUEST_ID)));
@@ -142,15 +152,23 @@ public class LayoutTestPlugin extends Plugin
 			return;
 		}
 		String name = event.getArguments()[0].toUpperCase();
-		if (reader == null)
+		LayoutReader layout = layoutHere();
+		if (layout == null)
 		{
 			say(name + ": no layout yet");
 			return;
 		}
 		List<Integer> tile = playerTile();
 		walkTo = name;
-		walkByLayout = walkToPiece(tile == null ? reader.start() : tile, name);
-		eventBus.post(new PluginMessage("poh-api", "get-distance", Map.of("target", name, "requestId", REQUEST_ID)));
+		walkByLayout = walkToPiece(layout, tile == null ? layout.start() : tile, name);
+		eventBus.post(new PluginMessage("poh-api", "get-distance",
+			Map.of("target", name, "requestId", REQUEST_ID, "visited", visiting)));
+	}
+
+	/** Returns the layout of the house the player visits, and anywhere else their own. Null if it is not known. */
+	private LayoutReader layoutHere()
+	{
+		return visiting ? visited : reader;
 	}
 
 	@Subscribe
@@ -170,6 +188,10 @@ public class LayoutTestPlugin extends Plugin
 		else if (own && "house-layout".equals(message.getName()))
 		{
 			newLayout(data.get("houseLayout"), " (saved at an earlier visit)");
+		}
+		else if ("current-house-updated".equals(message.getName()))
+		{
+			currentHouse(data);
 		}
 		else if (own && "distance".equals(message.getName()) && walkTo != null)
 		{
@@ -192,18 +214,44 @@ public class LayoutTestPlugin extends Plugin
 		number++;
 		// There is something to say now, so not that nothing has changed
 		reportTick = NEVER;
-		String floors = reader.floors().stream()
-			.map(floor -> floor + " (" + reader.tiles(floor) + " tiles)")
+		say("POH layout " + number + ": " + holds(reader) + note);
+	}
+
+	/** @param data of a message that says where the player is now */
+	private void currentHouse(Map<String, Object> data)
+	{
+		visiting = "OTHER".equals(data.get("state"));
+		Object houseLayout = visiting ? ((Map<?, ?>) data.get("visitedHouse")).get("houseLayout") : null;
+		if (houseLayout == null)
+		{
+			visited = null;
+			visitedLine = null;
+			return;
+		}
+		visited = new LayoutReader((Map<?, ?>) houseLayout);
+		String line = "POH layout of this house: " + holds(visited);
+		if (!line.equals(visitedLine))
+		{
+			visitedLine = line;
+			say(line);
+		}
+	}
+
+	/** Returns what a layout holds, in words. */
+	private static String holds(LayoutReader layout)
+	{
+		String floors = layout.floors().stream()
+			.map(floor -> floor + " (" + layout.tiles(floor) + " tiles)")
 			.collect(Collectors.joining(", "));
-		say("POH layout " + number + ": floors " + floors + "; " + reader.connections().size() + " connections; "
-			+ reader.pieces().size() + " pieces" + note);
+		return "floors " + floors + "; " + layout.connections().size() + " connections; " + layout.pieces().size()
+			+ " pieces";
 	}
 
 	/** Returns the walk to the nearest piece of that name, in words. */
-	private String walkToPiece(List<Integer> from, String name)
+	private static String walkToPiece(LayoutReader layout, List<Integer> from, String name)
 	{
-		Map<List<Integer>, Integer> walk = reader.walk(from);
-		List<Integer> distances = reader.pieces().stream()
+		Map<List<Integer>, Integer> walk = layout.walk(from);
+		List<Integer> distances = layout.pieces().stream()
 			.filter(piece -> name.equals(piece.get("name")))
 			.map(piece -> LayoutReader.distance(walk, piece))
 			.collect(Collectors.toList());
@@ -224,7 +272,7 @@ public class LayoutTestPlugin extends Plugin
 	 */
 	private void countWalk()
 	{
-		List<Integer> tile = reader == null ? null : playerTile();
+		List<Integer> tile = layoutHere() == null ? null : playerTile();
 		if (tile == null)
 		{
 			lastTile = null;
@@ -262,7 +310,7 @@ public class LayoutTestPlugin extends Plugin
 	/** Returns the tiles of the walk that ends here beside what the layout says for its two ends. */
 	private String walkLine(List<Integer> tile)
 	{
-		Integer byLayout = reader.walk(walkStart).get(tile);
+		Integer byLayout = layoutHere().walk(walkStart).get(tile);
 		String run = client.getVarpValue(VarPlayerID.OPTION_RUN) == 1
 			? " (Run is on, so the count can be short)" : "";
 		return "Walked " + walked + " tiles on floor " + tile.get(0) + ", the layout says "
@@ -273,7 +321,7 @@ public class LayoutTestPlugin extends Plugin
 	private String floorLine(int from, List<Integer> tile)
 	{
 		boolean up = tile.get(0) > from;
-		boolean known = reader.connections().stream()
+		boolean known = layoutHere().connections().stream()
 			.map(connection -> (Map<?, ?>) connection.get(up ? "upper" : "lower"))
 			.anyMatch(end -> end.get("floor").equals(tile.get(0))
 				&& ((List<?>) end.get("tiles")).contains(tile.subList(1, 3)));

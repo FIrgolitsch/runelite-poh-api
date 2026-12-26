@@ -64,8 +64,10 @@ more is known about a visited house or it changes, and when POH API is turned of
 |---|---|---|
 | `houseLocation` | `String` | The town of that house, which is where its exit portal leads. Missing if not known |
 | `teleports.portalNexusDestinationsKnown` | `Boolean` | False until the player has opened the nexus menu there. True if there is no nexus |
+| `houseLayout` | `Map` | Where the player can walk in that house, in the format of [House layout](#house-layout). Missing if it could not be read |
 
 - `teleports.portalNexusDestinations` is only there once known, and is then what the menu lists.
+- `houseLayout` is read when the house has loaded. It is never saved, and is forgotten when the player leaves.
 - The game does not tell where a visited house is. `houseLocation` is the town of the house portal the player was near
   (within 10 tiles) when the house loaded. It is missing if there was none, and can be wrong if they used another way in
   beside a portal, such as a group ironman teleport.
