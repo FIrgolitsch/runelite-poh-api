@@ -1,6 +1,7 @@
 package com.pohapi;
 
-import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 import lombok.Getter;
 import net.runelite.api.gameval.ObjectID;
 
@@ -24,6 +25,20 @@ enum HouseConnector
 	/** The sides of an object, each a quarter turn clockwise from the one before: south, west, north and east. */
 	private static final int[][] SIDES = {{0, -1}, {-1, 0}, {0, 1}, {1, 0}};
 
+	// Asked for every object that appears
+	private static final Map<Integer, HouseConnector> BY_OBJECT_ID = new HashMap<>();
+
+	static
+	{
+		for (HouseConnector connector : values())
+		{
+			for (int id : connector.objectIds)
+			{
+				BY_OBJECT_ID.put(id, connector);
+			}
+		}
+	}
+
 	/** Whether it leads to the floor above. */
 	@Getter
 	private final boolean up;
@@ -42,14 +57,7 @@ enum HouseConnector
 	/** Returns the connector with that object ID, or null if the object is none. */
 	static HouseConnector fromObjectId(int objectId)
 	{
-		for (HouseConnector connector : values())
-		{
-			if (Arrays.stream(connector.objectIds).anyMatch(id -> id == objectId))
-			{
-				return connector;
-			}
-		}
-		return null;
+		return BY_OBJECT_ID.get(objectId);
 	}
 
 	/**
