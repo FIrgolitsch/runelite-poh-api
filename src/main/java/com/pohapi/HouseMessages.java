@@ -18,6 +18,7 @@ final class HouseMessages
 	static final String NAMESPACE = "poh-api";
 	static final int VERSION = 1;
 	static final String HOUSE_LOCATION = "house-location";
+	static final String HOUSE_LAYOUT = "house-layout";
 
 	private HouseMessages()
 	{
@@ -44,6 +45,11 @@ final class HouseMessages
 		{
 			name = HOUSE_LOCATION;
 			putLocation(data, house);
+		}
+		else if (("get-" + HOUSE_LAYOUT).equals(request.getName()))
+		{
+			name = HOUSE_LAYOUT;
+			putLayout(data, house.getLayout());
 		}
 		for (HouseCategory category : HouseCategory.values())
 		{
@@ -125,6 +131,7 @@ final class HouseMessages
 		{
 			putCategory(data, house, category);
 		}
+		putLayout(data, house.getLayout());
 	}
 
 	/** Puts the layout of a house under "houseLayout", or nothing if there is none. */

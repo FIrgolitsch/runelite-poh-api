@@ -28,7 +28,7 @@ public class HouseMessagesTest
 		{
 			scanner.objectAdded(id, 1);
 		}
-		return new HouseData("RELLEKKA", scanner.poll(5), Collections.emptyMap());
+		return new HouseData("RELLEKKA", scanner.poll(5), Collections.emptyMap(), null);
 	}
 
 	@Test

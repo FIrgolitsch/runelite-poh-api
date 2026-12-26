@@ -349,6 +349,12 @@ public class PohApiPlugin extends Plugin
 			log.debug("Tiles from the exit portal: {}", distances);
 			house.setPortalDistances(distances);
 		}
+		HouseLayout layout = guide.layout();
+		if (layout != null && !layout.equals(house.getLayout()))
+		{
+			house.setLayout(layout);
+			changed.add(HouseMessages.HOUSE_LAYOUT);
+		}
 		if (!changed.isEmpty())
 		{
 			publish(house, changed);

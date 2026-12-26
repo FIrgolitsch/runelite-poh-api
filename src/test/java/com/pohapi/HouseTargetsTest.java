@@ -54,7 +54,7 @@ public class HouseTargetsTest
 			scanner.objectAdded(id, 1);
 		}
 		assertFalse(scanner.isSettled());
-		HouseData house = new HouseData("RELLEKKA", scanner.poll(5), Collections.emptyMap());
+		HouseData house = new HouseData("RELLEKKA", scanner.poll(5), Collections.emptyMap(), null);
 		assertTrue(scanner.isSettled());
 		assertTrue(HouseTargets.mayBeBuilt("WEISS", house));
 		assertTrue(HouseTargets.mayBeBuilt("ORNATE_JEWELLERY_BOX", house));

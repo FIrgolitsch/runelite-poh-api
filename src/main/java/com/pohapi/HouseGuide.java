@@ -55,6 +55,8 @@ class HouseGuide
 
 	private final Set<TileObject> targets = new HashSet<>();
 	private final Set<WallObject> walls = new HashSet<>();
+	/** The objects that lead to another floor. Not targets, which end up in the saved distances. */
+	private final Set<TileObject> connectors = new HashSet<>();
 	private final Set<NPC> dummies = new HashSet<>();
 
 	/** The exit portal where the player arrived, or null. */
@@ -251,6 +253,39 @@ class HouseGuide
 		return measured;
 	}
 
+	/**
+	 * Returns the layout of the house in the scene, or null if it cannot tell: there is no exit portal among the
+	 * targets, or there are no collision maps. Unlike the distances, it does not depend on where the player is or
+	 * arrived, so that a house has the same layout at every visit.
+	 */
+	HouseLayout layout()
+	{
+		WorldView worldView = client.getTopLevelWorldView();
+		CollisionData[] maps = worldView.getCollisionMaps();
+		// Tiles are counted from the exit portal furthest south, and of those the one furthest west
+		TileObject exit = targets.stream()
+			.filter(object -> HouseScanner.isExitPortal(object.getId()))
+			.min(Comparator.<TileObject>comparingInt(portal -> area(portal).y).thenComparingInt(portal -> area(portal).x))
+			.orElse(null);
+		if (exit == null || maps == null || maps[exit.getPlane()] == null)
+		{
+			return null;
+		}
+		int[][][] flags = new int[maps.length][][];
+		for (int plane = 0; plane < maps.length; plane++)
+		{
+			flags[plane] = collisionWithoutDoors(worldView, plane);
+		}
+		List<HouseLayout.Placed> pieces = targets.stream()
+			.flatMap(object -> HouseTargets.names(object.getId()).stream()
+				.map(name -> new HouseLayout.Placed(name, object.getId(), object.getPlane(), area(object), 0)))
+			.collect(Collectors.toList());
+		List<HouseLayout.Placed> ends = connectors.stream()
+			.map(object -> new HouseLayout.Placed(null, object.getId(), object.getPlane(), area(object), rotation(object)))
+			.collect(Collectors.toList());
+		return HouseLayout.build(flags, exit.getPlane(), area(exit), pieces, ends);
+	}
+
 	private static String text(Object value)
 	{
 		return value instanceof String ? (String) value : null;
@@ -275,6 +310,7 @@ class HouseGuide
 		hide();
 		targets.clear();
 		walls.clear();
+		connectors.clear();
 		dummies.clear();
 		arrivalPortal = null;
 	}
@@ -318,6 +354,10 @@ class HouseGuide
 			{
 				targets.add(object);
 			}
+			if (HouseConnector.fromObjectId(object.getId()) != null)
+			{
+				connectors.add(object);
+			}
 		}
 	}
 
@@ -332,6 +372,7 @@ class HouseGuide
 		{
 			walls.remove(object);
 		}
+		connectors.remove(object);
 		if (object == arrivalPortal)
 		{
 			arrivalPortal = null;
@@ -533,6 +574,12 @@ class HouseGuide
 		}
 		LocalPoint tile = object.getLocalLocation();
 		return new Rectangle(tile.getSceneX(), tile.getSceneY(), 1, 1);
+	}
+
+	/** Quarter turns clockwise, or 0 for an object that is not a game object. */
+	private static int rotation(TileObject object)
+	{
+		return object instanceof GameObject ? ((GameObject) object).getConfig() >>> 6 & 3 : 0;
 	}
 
 	private void hide()
