@@ -280,8 +280,9 @@ public class PohApiPlugin extends Plugin
 	@Subscribe
 	public void onPluginMessage(PluginMessage message)
 	{
-		if (!HouseMessages.NAMESPACE.equals(message.getNamespace()))
+		if (!HouseMessages.mayAskForSavedData(message))
 		{
+			passToGuide(message);
 			return;
 		}
 		PluginMessage reply = HouseMessages.reply(message, store.load());
@@ -290,8 +291,16 @@ public class PohApiPlugin extends Plugin
 			eventBus.post(reply);
 			return;
 		}
-		// Other plugins may send messages from any thread
-		clientThread.invoke(() -> guide.handle(message));
+		passToGuide(message);
+	}
+
+	private void passToGuide(PluginMessage message)
+	{
+		if (HouseMessages.NAMESPACE.equals(message.getNamespace()))
+		{
+			// Other plugins may send messages from any thread
+			clientThread.invoke(() -> guide.handle(message));
+		}
 	}
 
 	private void objectAdded(TileObject object)

@@ -552,6 +552,25 @@ public class LayoutEventsTest
 	}
 
 	@Test
+	public void onlyARequestForSavedDataReadsIt()
+	{
+		visit(house());
+		visit.leave();
+		int loads = visit.store.loads;
+
+		// What the plugin sends itself arrives at it too, and clearing needs nothing that is saved
+		for (String name : List.of("poh-data-updated", "house-layout", "all-data", "distance", "guide-status", "clear"))
+		{
+			visit.eventBus.post(new PluginMessage("poh-api", name));
+		}
+		assertEquals(loads, visit.store.loads);
+
+		// One read, and none for the reply
+		visit.ask("get-house-layout", "house-layout");
+		assertEquals(loads + 1, visit.store.loads);
+	}
+
+	@Test
 	public void replyDoesNotChangeWhenTheHouseIsReadAgain()
 	{
 		visit(house(52));

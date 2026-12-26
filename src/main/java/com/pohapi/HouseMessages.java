@@ -25,6 +25,17 @@ final class HouseMessages
 	}
 
 	/**
+	 * False for a message that cannot be a request for saved data, so that the data is not read for it. The names of
+	 * those requests start with get-, and a distance is for the guide to answer. This plugin's own replies and updates
+	 * arrive here too.
+	 */
+	static boolean mayAskForSavedData(PluginMessage message)
+	{
+		return NAMESPACE.equals(message.getNamespace()) && message.getName().startsWith("get-")
+			&& !"get-distance".equals(message.getName());
+	}
+
+	/**
 	 * Returns the reply to a request, or null if the message is not a request this plugin answers.
 	 */
 	static PluginMessage reply(PluginMessage request, HouseData house)

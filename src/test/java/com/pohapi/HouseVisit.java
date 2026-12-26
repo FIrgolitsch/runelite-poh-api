@@ -52,6 +52,7 @@ final class HouseVisit
 	{
 		private final Gson gson = new Gson();
 		int saves;
+		int loads;
 		String json;
 
 		Store()
@@ -62,6 +63,7 @@ final class HouseVisit
 		@Override
 		HouseData load()
 		{
+			loads++;
 			return parse(gson, json);
 		}
 
