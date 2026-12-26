@@ -18,6 +18,7 @@ import net.runelite.api.DecorativeObject;
 import net.runelite.api.GameObject;
 import net.runelite.api.GameState;
 import net.runelite.api.GroundObject;
+import net.runelite.api.NPC;
 import net.runelite.api.TileObject;
 import net.runelite.api.WallObject;
 import net.runelite.api.coords.WorldPoint;
@@ -29,6 +30,8 @@ import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.GroundObjectDespawned;
 import net.runelite.api.events.GroundObjectSpawned;
+import net.runelite.api.events.NpcDespawned;
+import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WallObjectDespawned;
 import net.runelite.api.events.WallObjectSpawned;
@@ -152,8 +155,8 @@ final class HouseVisit
 
 	/**
 	 * Loads a scene. The client first says that it is loading, only then has the new scene and its place in the world,
-	 * spawns the objects, and says last that it is logged in again. A scene other than the current one is in another
-	 * place; loading the current one again leaves it where it is.
+	 * spawns the objects, and says that it is logged in again. The NPCs appear after that. A scene other than the
+	 * current one is in another place; loading the current one again leaves it where it is.
 	 */
 	void enter(FakeHouse next)
 	{
@@ -169,6 +172,7 @@ final class HouseVisit
 		house = next;
 		next.objects.forEach(this::spawn);
 		state(GameState.LOGGED_IN);
+		next.npcs.forEach(this::spawn);
 	}
 
 	/** Goes somewhere that is not a house. */
@@ -233,6 +237,16 @@ final class HouseVisit
 			event.setDecorativeObject((DecorativeObject) object);
 			eventBus.post(event);
 		}
+	}
+
+	void spawn(NPC npc)
+	{
+		eventBus.post(new NpcSpawned(npc));
+	}
+
+	void despawn(NPC npc)
+	{
+		eventBus.post(new NpcDespawned(npc));
 	}
 
 	void tick(int ticks)

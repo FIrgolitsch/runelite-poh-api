@@ -289,6 +289,10 @@ A piece has:
   `SPIRIT_TREE` and a `FAIRY_RING` on the same tiles.
 - A destination stored in the Portal Nexus is not a piece. The nexus is the piece, under its own name, and
   `portalNexusDestinations` says what it holds.
+- A combat dummy with something attached is a character in the game, not an object. It is a piece all the same, with the
+  `name` and `id` of the dummy without the attachment. The game only shows it to a player who is near, so it is missing
+  until the player has been near it during a visit, and an update follows then. `get-distance`, arrows, outlines and
+  paths do not find a dummy that had something attached when the house loaded.
 - `id` is the object's ID when the house was last read. It can differ while nothing has moved, as a lit burner or an
   opened trapdoor is another object. Such a change is not sent as an update: replies have the new ID once the house has
   been read again.

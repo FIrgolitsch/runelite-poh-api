@@ -58,6 +58,8 @@ class HouseGuide
 	/** The objects that lead to another floor. Not targets, which end up in the saved distances. */
 	private final Set<TileObject> connectors = new HashSet<>();
 	private final Set<NPC> dummies = new HashSet<>();
+	/** The dummies with something attached, as pieces of the layout. They stay here when their NPC is out of view. */
+	private final Set<HouseLayout.Placed> attachedDummies = new HashSet<>();
 
 	/** The exit portal where the player arrived, or null. */
 	private TileObject arrivalPortal;
@@ -280,6 +282,11 @@ class HouseGuide
 			.flatMap(object -> HouseTargets.names(object.getId()).stream()
 				.map(name -> new HouseLayout.Placed(name, object.getId(), object.getPlane(), area(object), 0)))
 			.collect(Collectors.toList());
+		// One that was attached during this visit still has its object among the targets
+		attachedDummies.stream()
+			.filter(dummy -> targets.stream().noneMatch(object -> HouseFurniture.isDummyObject(object.getId())
+				&& object.getPlane() == dummy.getPlane() && area(object).equals(dummy.getArea())))
+			.forEach(pieces::add);
 		List<HouseLayout.Placed> ends = connectors.stream()
 			.map(object -> new HouseLayout.Placed(null, object.getId(), object.getPlane(), area(object), rotation(object)))
 			.collect(Collectors.toList());
@@ -311,6 +318,7 @@ class HouseGuide
 		targets.clear();
 		walls.clear();
 		connectors.clear();
+		attachedDummies.clear();
 		dummies.clear();
 		arrivalPortal = null;
 	}
@@ -320,7 +328,24 @@ class HouseGuide
 		if (scanner.isOwnHouse() && HouseFurniture.fromDummyNpcId(npc.getId()) != null)
 		{
 			dummies.add(npc);
+			rememberAttached(npc);
 		}
+	}
+
+	/** An attached dummy goes into the layout like the object it replaces, which is what has an ID. */
+	private void rememberAttached(NPC npc)
+	{
+		HouseFurniture dummy = HouseFurniture.fromDummyNpcId(npc.getId());
+		LocalPoint tile = npc.getLocalLocation();
+		int plane = npc.getWorldLocation().getPlane();
+		Rectangle area = new Rectangle(tile.getSceneX(), tile.getSceneY(), 1, 1);
+		forgetAttached(plane, area);
+		attachedDummies.add(new HouseLayout.Placed(dummy.name(), dummy.getObjectIds()[0], plane, area, 0));
+	}
+
+	private void forgetAttached(int plane, Rectangle area)
+	{
+		attachedDummies.removeIf(dummy -> dummy.getPlane() == plane && dummy.getArea().equals(area));
 	}
 
 	void npcRemoved(NPC npc)
@@ -349,6 +374,7 @@ class HouseGuide
 				// Replaces the one kept while it was attached
 				targets.removeIf(other -> HouseFurniture.isDummyObject(other.getId())
 					&& other.getLocalLocation().equals(object.getLocalLocation()));
+				forgetAttached(object.getPlane(), area(object));
 			}
 			if (HouseTargets.isTarget(object.getId()))
 			{

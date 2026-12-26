@@ -9,7 +9,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import net.runelite.api.CollisionDataFlag;
+import net.runelite.api.GameObject;
 import net.runelite.api.GroundObject;
+import net.runelite.api.NPC;
+import net.runelite.api.gameval.NpcID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.events.PluginMessage;
@@ -33,6 +37,8 @@ public class LayoutEventsTest
 {
 	/** No target and nothing that connects floors. */
 	private static final int UNKNOWN_OBJECT = 900100;
+	/** No combat dummy. */
+	private static final int UNKNOWN_NPC = 900200;
 
 	private final HouseVisit visit = new HouseVisit();
 
@@ -84,6 +90,23 @@ public class LayoutEventsTest
 		FakeHouse house = house();
 		house.object(id, 0, 50, 50, 1, 1, 0);
 		return house;
+	}
+
+	/** The house with a combat dummy at 50,50 that has something attached, which makes it an NPC. */
+	private static FakeHouse attachedDummy()
+	{
+		FakeHouse house = house();
+		// Its tile is in the way, as under the object
+		house.flag(0, 50, 50, CollisionDataFlag.BLOCK_MOVEMENT_OBJECT);
+		house.npc(NpcID.POH_COMBAT_DUMMY_NPC, 0, 50, 50);
+		return house;
+	}
+
+	/** What a layout has for that dummy, which is what it has for the object. */
+	private static Map<String, Object> dummyPiece()
+	{
+		return Map.of("name", "COMBAT_DUMMY", "id", ObjectID.POH_COMBAT_DUMMY, "floor", 0, "x", 6, "y", 5, "width", 1,
+			"height", 1, "tiles", List.of(List.of(6, 4), List.of(5, 5), List.of(7, 5), List.of(6, 6)));
 	}
 
 	/** A second exit portal, south of the first. */
@@ -349,6 +372,95 @@ public class LayoutEventsTest
 		assertEquals(2, updates().size());
 		assertEquals(List.of("house-layout"), changes(1));
 		assertEquals(2, pieces("AMULET_OF_GLORY").size());
+	}
+
+	@Test
+	public void dummyWithSomethingAttachedIsAPiece()
+	{
+		visit(attachedDummy());
+
+		assertEquals(List.of(dummyPiece()), pieces("COMBAT_DUMMY"));
+	}
+
+	@Test
+	public void layoutIsTheSameWithAndWithoutSomethingAttachedToTheDummy()
+	{
+		visit(houseWith(ObjectID.POH_COMBAT_DUMMY));
+		Object plain = layout();
+
+		visitAgain(attachedDummy());
+
+		assertEquals(plain, layout());
+		visitAgain(houseWith(ObjectID.POH_COMBAT_DUMMY));
+		assertEquals(1, updates().size());
+	}
+
+	@Test
+	public void attachingAndDetachingDuringAVisitSendsNothing()
+	{
+		FakeHouse house = house();
+		GameObject dummy = house.object(ObjectID.POH_COMBAT_DUMMY, 0, 50, 50, 1, 1, 0);
+		visit(house);
+
+		// The NPC appears just before the object goes
+		NPC attached = house.npc(NpcID.POH_COMBAT_DUMMY_NPC, 0, 50, 50);
+		visit.spawn(attached);
+		visit.despawn(dummy);
+		visit.settle();
+
+		assertEquals(List.of(dummyPiece()), pieces("COMBAT_DUMMY"));
+		assertEquals(1, updates().size());
+
+		visit.despawn(attached);
+		visit.spawn(dummy);
+		visit.settle();
+
+		assertEquals(List.of(dummyPiece()), pieces("COMBAT_DUMMY"));
+		assertEquals(1, updates().size());
+	}
+
+	@Test
+	public void dummyTakenAwayAfterDetachingIsNoPieceAnyMore()
+	{
+		FakeHouse house = attachedDummy();
+		visit(house);
+
+		GameObject dummy = house.object(ObjectID.POH_COMBAT_DUMMY, 0, 50, 50, 1, 1, 0);
+		visit.despawn(house.npcs.get(0));
+		visit.spawn(dummy);
+		visit.despawn(dummy);
+		// The empty space to build one
+		visit.spawn(house.object(ObjectID.POH_COMBAT_ROOM_6, 0, 50, 50, 1, 1, 0));
+		visit.settle();
+
+		assertEquals(List.of(), pieces("COMBAT_DUMMY"));
+	}
+
+	@Test
+	public void attachedDummyStaysAPieceWhenItsNpcIsOutOfView()
+	{
+		FakeHouse house = attachedDummy();
+		visit(house);
+
+		visit.despawn(house.npcs.get(0));
+		// Something that makes the house be read again
+		visit.spawn(house.decoration(UNKNOWN_OBJECT, 0, 50, 53));
+		visit.settle();
+
+		assertEquals(List.of(dummyPiece()), pieces("COMBAT_DUMMY"));
+		assertEquals(1, updates().size());
+	}
+
+	@Test
+	public void otherNpcIsNoPiece()
+	{
+		FakeHouse house = house();
+		house.npc(UNKNOWN_NPC, 0, 50, 50);
+
+		visit(house);
+
+		// The amulet and the two portals
+		assertEquals(3, reader().pieces().size());
 	}
 
 	@Test

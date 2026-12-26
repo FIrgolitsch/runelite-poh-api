@@ -15,6 +15,7 @@ import net.runelite.api.DecorativeObject;
 import net.runelite.api.GameObject;
 import net.runelite.api.GameState;
 import net.runelite.api.GroundObject;
+import net.runelite.api.NPC;
 import net.runelite.api.ObjectComposition;
 import net.runelite.api.Perspective;
 import net.runelite.api.Player;
@@ -59,6 +60,8 @@ final class FakeHouse
 	boolean instance = true;
 	/** Everything put in the scene, in order. */
 	final List<TileObject> objects = new ArrayList<>();
+	/** The NPCs of the scene, in order. */
+	final List<NPC> npcs = new ArrayList<>();
 
 	private final int[][][] flags = new int[FLOORS][SIZE][SIZE];
 	private final int[][][] squares = new int[FLOORS][SIZE / ROOM][SIZE / ROOM];
@@ -163,6 +166,17 @@ final class FakeHouse
 	DecorativeObject decoration(int id, int floor, int x, int y)
 	{
 		return add(fake(DecorativeObject.class, placed(id, floor, x, y)));
+	}
+
+	/** An NPC on one tile, such as a combat dummy with something attached. It sets no collision flags. */
+	NPC npc(int npcId, int floor, int x, int y)
+	{
+		NPC npc = fake(NPC.class, Map.of(
+			"getId", arguments -> npcId,
+			"getWorldLocation", arguments -> new WorldPoint(base.getX() + x, base.getY() + y, floor),
+			"getLocalLocation", arguments -> LocalPoint.fromScene(x, y, worldView)));
+		npcs.add(npc);
+		return npc;
 	}
 
 	/** Lies on the ground, such as a trapdoor. It is not in the way. */
