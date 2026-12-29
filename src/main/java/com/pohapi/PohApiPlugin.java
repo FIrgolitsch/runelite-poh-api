@@ -115,6 +115,13 @@ public class PohApiPlugin extends Plugin
 		checkLocation = true;
 		checkNexus = true;
 		ticksSinceLogin = 0;
+		clientThread.invoke(() ->
+		{
+			if (client.getGameState().getState() >= GameState.LOADING.getState())
+			{
+				scanner.houseKeyHeld(client.getVarbitValue(VarbitID.POH_HOUSE_KEY));
+			}
+		});
 		overlayManager.add(guideOverlay);
 		overlayManager.add(menuOverlay);
 		clientThread.invoke(() ->
@@ -198,7 +205,7 @@ public class PohApiPlugin extends Plugin
 	{
 		if (event.getVarbitId() == VarbitID.POH_HOUSE_KEY)
 		{
-			scanner.houseKeyChanged(client.getTickCount());
+			scanner.houseKeyChanged(event.getValue(), client.getTickCount());
 		}
 		else if (event.getVarbitId() == VarbitID.POH_HOUSE_LOCATION)
 		{

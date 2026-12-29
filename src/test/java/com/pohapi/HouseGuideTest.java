@@ -29,6 +29,8 @@ public class HouseGuideTest
 
 	private final List<Object> statuses = new ArrayList<>();
 	private Map<String, Object> distance;
+	/** The game sends another one each time that the player's own house loads. */
+	private int key;
 
 	@Before
 	public void listen()
@@ -66,7 +68,7 @@ public class HouseGuideTest
 	{
 		if (own)
 		{
-			scanner.houseKeyChanged(game.tick);
+			scanner.houseKeyChanged(++key, game.tick);
 		}
 		scanner.sceneLoading(game.tick);
 		scanner.sceneLoaded(false);

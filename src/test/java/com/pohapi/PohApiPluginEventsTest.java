@@ -47,6 +47,8 @@ public class PohApiPluginEventsTest
 	});
 	private final List<PluginMessage> sent = new ArrayList<>();
 	private PohApiPlugin plugin;
+	/** Of the last varbit that changed. Another one each time, as a new house key is. */
+	private int value;
 	/** Whether the client already has the new scene's base when it posts LOADING. Not so for a house from the server. */
 	private boolean newBaseAtLoading;
 
@@ -127,6 +129,7 @@ public class PohApiPluginEventsTest
 	{
 		VarbitChanged event = new VarbitChanged();
 		event.setVarbitId(varbitId);
+		event.setValue(++value);
 		eventBus.post(event);
 	}
 

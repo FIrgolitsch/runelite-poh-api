@@ -46,7 +46,7 @@ public class HouseTargetsTest
 	public void knowsWhatIsBuilt()
 	{
 		HouseScanner scanner = new HouseScanner();
-		scanner.houseKeyChanged(1);
+		scanner.houseKeyChanged(7, 1);
 		scanner.sceneLoading(1);
 		scanner.sceneLoaded(false);
 		for (int id : new int[]{ObjectID.POH_EXIT_PORTAL, ObjectID.POH_PORTAL_TEAK_WEISS,
@@ -71,7 +71,7 @@ public class HouseTargetsTest
 	public void remembersAnAttachedCombatDummy()
 	{
 		HouseScanner scanner = new HouseScanner();
-		scanner.houseKeyChanged(1);
+		scanner.houseKeyChanged(7, 1);
 		scanner.sceneLoading(1);
 		scanner.sceneLoaded(false);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, 1);
@@ -110,7 +110,7 @@ public class HouseTargetsTest
 	public void findsMountedCapes()
 	{
 		HouseScanner scanner = new HouseScanner();
-		scanner.houseKeyChanged(1);
+		scanner.houseKeyChanged(7, 1);
 		scanner.sceneLoading(1);
 		scanner.sceneLoaded(false);
 		for (int id : new int[]{ObjectID.POH_EXIT_PORTAL, ObjectID.POH_MOUNTED_CRAFTING_CAPE_TRIM,

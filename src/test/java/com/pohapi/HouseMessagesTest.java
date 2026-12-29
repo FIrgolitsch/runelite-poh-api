@@ -21,7 +21,7 @@ public class HouseMessagesTest
 	private static HouseData house()
 	{
 		HouseScanner scanner = new HouseScanner();
-		scanner.houseKeyChanged(1);
+		scanner.houseKeyChanged(7, 1);
 		scanner.sceneLoading(1);
 		scanner.sceneLoaded(false);
 		for (int id : new int[]{ObjectID.POH_EXIT_PORTAL, ObjectID.POH_PORTAL_TEAK_LUMBRIDGE,

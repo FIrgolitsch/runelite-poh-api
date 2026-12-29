@@ -234,7 +234,7 @@ public class CurrentHouseTest
 		assertFalse(scanner.isOtherHouseSettled());
 
 		// Own houses are not other houses
-		scanner.houseKeyChanged(30);
+		scanner.houseKeyChanged(7, 30);
 		enter(30);
 		scanner.poll(32);
 		assertFalse(scanner.isOtherHouseSettled());

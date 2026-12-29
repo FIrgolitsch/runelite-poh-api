@@ -84,6 +84,8 @@ final class HouseVisit
 	});
 	final Injector injector;
 	private final PohApiPlugin plugin;
+	/** The game sends another one each time that the player's own house loads. */
+	private int key;
 	/** Where the player is. */
 	private FakeHouse house = new FakeHouse();
 
@@ -137,6 +139,7 @@ final class HouseVisit
 	{
 		VarbitChanged event = new VarbitChanged();
 		event.setVarbitId(VarbitID.POH_HOUSE_KEY);
+		event.setValue(++key);
 		eventBus.post(event);
 		enter(next);
 	}

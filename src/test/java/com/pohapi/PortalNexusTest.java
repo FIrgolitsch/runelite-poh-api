@@ -63,7 +63,7 @@ public class PortalNexusTest
 		HouseScanner scanner = new HouseScanner();
 		assertFalse(scanner.isInOtherHouse());
 
-		scanner.houseKeyChanged(1);
+		scanner.houseKeyChanged(7, 1);
 		scanner.sceneLoading(1);
 		scanner.sceneLoaded(false);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, 1);
