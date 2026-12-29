@@ -124,7 +124,7 @@ public class HouseScannerTest
 			assertTrue(scanner.isInUnprovenHouse());
 		}
 
-		scanner.houseKeyChanged(40);
+		scanner.houseKeyChanged(++key, 40);
 		reload(40);
 		assertTrue(scanner.isOwnerKnown());
 		assertNotNull(scanner.poll(42));
