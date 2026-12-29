@@ -3,6 +3,7 @@ package com.pohapi;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -54,7 +55,7 @@ public class HouseTargetsTest
 			scanner.objectAdded(id, 1);
 		}
 		assertFalse(scanner.isSettled());
-		HouseData house = new HouseData("RELLEKKA", scanner.poll(5), Collections.emptyMap());
+		HouseData house = new HouseData("RELLEKKA", scanner.poll(5), Collections.emptyMap(), null);
 		assertTrue(scanner.isSettled());
 		assertTrue(HouseTargets.mayBeBuilt("WEISS", house));
 		assertTrue(HouseTargets.mayBeBuilt("ORNATE_JEWELLERY_BOX", house));
@@ -162,5 +163,18 @@ public class HouseTargetsTest
 		assertEquals(Map.of("target", "WEISS", "status", "found", "tiles", 0, "from", "player", "requestId", "abc", "version", 1),
 			HouseMessages.distance("WEISS", null, "found", 0, "player", "abc").getData());
 		assertFalse(HouseMessages.distance("WEISS", null, "no-path", null, null, null).getData().containsKey("tiles"));
+	}
+
+	@Test
+	public void namesTheObjects()
+	{
+		assertEquals(List.of("EXIT_PORTAL"), HouseTargets.names(ObjectID.POH_EXIT_PORTAL));
+		assertEquals(List.of("EXIT_PORTAL"), HouseTargets.names(ObjectID.POH_EXIT_PORTAL_WILDERNESS));
+		assertEquals(List.of("WEISS"), HouseTargets.names(ObjectID.POH_PORTAL_TEAK_WEISS));
+		assertEquals(List.of("ORNATE_JEWELLERY_BOX"), HouseTargets.names(ObjectID.POH_JEWELLERY_BOX_3));
+		assertEquals(List.of("SPIRIT_TREE", "FAIRY_RING"), HouseTargets.names(ObjectID.POH_SPIRIT_RING));
+		assertEquals(List.of("MAHOGANY_INCENSE_BURNERS"), HouseTargets.names(ObjectID.POH_TORCH_6));
+		assertEquals(List.of("MAHOGANY_INCENSE_BURNERS"), HouseTargets.names(ObjectID.POH_TORCH_6_LIT));
+		assertEquals(List.of(), HouseTargets.names(ObjectID.POH_STAIRS_4));
 	}
 }

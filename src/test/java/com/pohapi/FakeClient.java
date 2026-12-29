@@ -63,6 +63,7 @@ final class FakeClient
 		when(worldView.getSizeX()).thenReturn(SCENE_SIZE);
 		when(worldView.getSizeY()).thenReturn(SCENE_SIZE);
 		when(worldView.getCollisionMaps()).thenReturn(new CollisionData[]{openFloor});
+		when(worldView.getInstanceTemplateChunks()).thenReturn(new int[1][SCENE_SIZE / 8][SCENE_SIZE / 8]);
 
 		Player localPlayer = fake(Player.class);
 		when(localPlayer.getWorldLocation()).thenAnswer(call -> player);

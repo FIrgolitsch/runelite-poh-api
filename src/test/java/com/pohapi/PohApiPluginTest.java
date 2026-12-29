@@ -7,7 +7,7 @@ public class PohApiPluginTest
 {
 	public static void main(String[] args) throws Exception
 	{
-		ExternalPluginManager.loadBuiltin(PohApiPlugin.class, ApiConsumerTestPlugin.class);
+		ExternalPluginManager.loadBuiltin(PohApiPlugin.class, ApiConsumerTestPlugin.class, LayoutTestPlugin.class);
 		RuneLite.main(args);
 	}
 }

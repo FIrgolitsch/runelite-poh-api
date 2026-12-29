@@ -17,6 +17,7 @@ You do not need a dependency on this plugin.
 | `get-utilities` | `utilities` | `available`, `utilities` |
 | `get-skilling` | `skilling` | `available`, `skilling` |
 | `get-storage` | `storage` | `available`, `storage` |
+| `get-house-layout` | `house-layout` | `available`, `houseLayout`. See [House layout](#house-layout) |
 | `get-all` | `all-data` | `available`, and every data field that is known |
 | `get-current-house` | `current-house` | `state`, `visitedHouse`. See [Visited houses](#visited-houses) |
 
@@ -29,8 +30,10 @@ You do not need a dependency on this plugin.
 
 `poh-data-updated` is sent whenever saved data changes. It contains:
 
-- `changedCategories`: a list with one or more of `house-location`, `teleports`, `utilities`, `skilling` and `storage`
-- `houseLocation`, `teleports`, `utilities`, `skilling` and `storage`: everything currently known, not only what changed
+- `changedCategories`: a list with one or more of `house-location`, `teleports`, `utilities`, `skilling`, `storage` and
+  `house-layout`
+- `houseLocation`, `teleports`, `utilities`, `skilling`, `storage` and `houseLayout`: everything currently known, not
+  only what changed
 
 Data is kept per account, so send a new request after the player switches account.
 
@@ -126,7 +129,7 @@ The reply is `guide-status`, with `target`, `destination` if you sent one, and `
 | `unknown-destination` | The target does not have that destination |
 | `disabled` | The player turned this off in the settings |
 
-Paths ignore closed doors.
+Paths and distances ignore doors, open or closed, and never leave the plot of the house.
 
 ```java
 eventBus.post(new PluginMessage("poh-api", "path", Map.of("target", "BARROWS", "requestId", "my-plugin")));
@@ -278,6 +281,111 @@ New keys and names may be added without a version change. Ignore names you do no
 to be missing until the player next visits their house.
 
 A missing destination does not mean the player cannot reach that destination from their house.
+
+## House layout
+
+`houseLayout` says where the player can walk in their own house, how its floors connect and where the furniture
+stands, so that a plugin can find its own way through the house. Send `get-house-layout`, or take it from `get-all` or
+`poh-data-updated`. It is read at each visit and stays available while the player is somewhere else. An update names
+`house-layout` when something in the layout has moved, and not when a door has only been opened or closed.
+
+Tiles are counted from the south-west tile of the exit portal: `x` grows to the east and `y` to the north, and both can
+be negative. Floors are counted from the floor of the exit portal: `0` is that floor, `-1` the dungeon and `1` upstairs.
+So the layout is the same at every visit, wherever the game puts the house. With more than one exit portal, tiles are
+counted from the one furthest south, and of those the one furthest west.
+
+| Key | Type | Value |
+|---|---|---|
+| `start` | `Map` | `floor`, `x` and `y` of the tile to start from: the one just north of that exit portal |
+| `floors` | `List<Map>` | The floors that can be walked on, from the lowest up |
+| `pieces` | `List<Map>` | The furniture POH API knows, and every exit portal |
+| `connections` | `List<Map>` | Stairs, ladders, trapdoors and dungeon entrances that lead from one floor to the next |
+
+A floor has:
+
+| Key | Type | Value |
+|---|---|---|
+| `floor` | `Integer` | Counted from the floor of the exit portal |
+| `x`, `y` | `Integer` | The south-west tile of the rectangle that is described. No tile outside it has a step |
+| `width`, `height` | `Integer` | The size of that rectangle in tiles |
+| `steps` | `List<String>` | One string for each row of tiles, from south to north. In a row, every tile is two hexadecimal digits, from west to east |
+
+The two digits of a tile add up the steps a player can take from it: `01` west, `02` east, `04` south, `08` north,
+`10` south-west, `20` south-east, `40` north-west and `80` north-east. `00` is a tile with no step, such as one that
+furniture blocks. Walls, furniture and corners that cannot be cut are already in there, so a walk only has to follow the
+steps. Doors are left out, open or closed, and the ground outside the plot of the house is not part of it.
+
+A room of three by three tiles with nothing in it, whose south-west tile is two tiles east of the exit portal's:
+
+```
+{"floor": 0, "x": 2, "y": 0, "width": 3, "height": 3, "steps": ["8acb49", "aeff5d", "263715"]}
+```
+
+From its south-west tile (`8a`) a player can go east, north and north-east, and from the middle one (`ff`) in all
+eight directions.
+
+```java
+// The steps from tile x, y in the rectangle of a floor
+List<?> rows = (List<?>) floor.get("steps");
+int column = x - (Integer) floor.get("x");
+String row = (String) rows.get(y - (Integer) floor.get("y"));
+int steps = Integer.parseInt(row.substring(2 * column, 2 * column + 2), 16);
+boolean canGoNorth = (steps & 0x08) != 0;
+```
+
+A piece has:
+
+| Key | Type | Value |
+|---|---|---|
+| `name` | `String` | As under [Data](#data), or `SPIRIT_TREE`, `FAIRY_RING`, `OBELISK` or `EXIT_PORTAL` |
+| `id` | `Integer` | The ID of the object in the game |
+| `floor`, `x`, `y` | `Integer` | The floor it is on, and its south-west tile |
+| `width`, `height` | `Integer` | Its size in tiles |
+| `tiles` | `List<List<Integer>>` | The tiles on its floor that it can be used from, each as `x` and `y`. Empty if there is none |
+
+- Every object is a piece of its own, so two burners are two pieces. The combined spirit tree and fairy ring is a
+  `SPIRIT_TREE` and a `FAIRY_RING` on the same tiles.
+- A destination stored in the Portal Nexus is not a piece. The nexus is the piece, under its own name, and
+  `portalNexusDestinations` says what it holds.
+- A combat dummy with something attached is a character in the game, not an object. It is a piece all the same, with the
+  `name` and `id` of the dummy without the attachment. The game only shows it to a player who is near, so it is missing
+  until the player has been near it during a visit, and an update follows then. `get-distance`, arrows, outlines and
+  paths do not find a dummy that had something attached when the house loaded.
+- `id` is the object's ID when the house was last read. It can differ while nothing has moved, as a lit burner or an
+  opened trapdoor is another object. Such a change is not sent as an update: replies have the new ID once the house has
+  been read again.
+
+A connection has a `lower` end on one floor and an `upper` end on the floor above it. Each end has the keys of a piece,
+without `name`. From any of the `tiles` of one end, a player gets to one of the `tiles` of the other end: count that as
+one step, to each of them. A straight staircase is only used from one side at each end, and its `tiles` are on that
+side.
+
+To find the walk to a piece, start on `start` or on the tile of the player, follow `steps` and `connections`, and stop
+on one of its `tiles`. Every step is one tile, a diagonal one too. For a full example that does this from the message
+alone, see [LayoutReader](src/test/java/com/pohapi/LayoutReader.java).
+
+In a house with one exit portal, take the walk from `start` to a piece on the floor of the exit portal that uses no
+connection. Its number of steps is what [`get-distance`](#distance) gives from the portal, or for several pieces of one
+name the fewest of them. With several exit portals a player can arrive at another one. Each is a piece named
+`EXIT_PORTAL`, and `get-distance` measures from the one where the player arrived at their last visit, so its number can
+differ from the walk from `start`.
+
+While the player is in their house, find the exit portal that tiles are counted from in the scene, the object
+`POH_EXIT_PORTAL` or `POH_EXIT_PORTAL_WILDERNESS`. Add `x` and `y` to its south-west scene tile to get scene tiles, and
+`floor` to its plane.
+
+- A house that was last visited with an older version of POH API has no layout until the next visit: `available` is
+  `false` and there is no `houseLayout`.
+- The layout is not read while building mode is on: the house has no doors then, and some walls differ. It is read
+  again when building mode is turned off, or at the next visit. A player who leaves straight from building mode keeps
+  the layout of before until then. `get-distance` is measured in building mode too, so until then its numbers can differ
+  from walks in that layout.
+- `get-distance` and `path` do not use stairs or the other connections: for something on another floor they still answer
+  `no-path`.
+
+```java
+eventBus.post(new PluginMessage("poh-api", "get-house-layout", Map.of("requestId", "my-plugin")));
+```
 
 ## Example
 

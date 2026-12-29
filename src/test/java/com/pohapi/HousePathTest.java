@@ -2,9 +2,11 @@ package com.pohapi;
 
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import net.runelite.api.CollisionDataFlag;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -72,6 +74,25 @@ public class HousePathTest
 		HousePath.removeWall(flags, 4, 4, 4);
 		assertNotNull(find(1, 1, new Rectangle(8, 8, 1, 1)));
 		assertNotNull(find(8, 8, new Rectangle(1, 1, 1, 1)));
+	}
+
+	@Test
+	public void keptWallBlocksAgainFromBothSides()
+	{
+		wall(0, 9);
+		int[][] original = Arrays.stream(flags).map(int[]::clone).toArray(int[][]::new);
+		HousePath.removeWall(flags, 5, 4, 1);
+		// The same edge, from the tile on the other side of it
+		HousePath.keepWall(flags, original, 4, 4, 4);
+		assertNull(find(1, 1, new Rectangle(8, 8, 1, 1)));
+		assertNull(find(8, 8, new Rectangle(1, 1, 1, 1)));
+	}
+
+	@Test
+	public void keepingAWallAddsNothingThatWasNotThere()
+	{
+		HousePath.keepWall(flags, new int[10][10], 4, 4, 1 | 2 | 4 | 8);
+		assertArrayEquals(new int[10][10], flags);
 	}
 
 	@Test

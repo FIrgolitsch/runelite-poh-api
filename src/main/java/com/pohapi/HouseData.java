@@ -26,6 +26,12 @@ class HouseData
 	private Map<Integer, Integer> portalDistances = new LinkedHashMap<>();
 
 	/**
+	 * Where the player can walk, how the floors connect and where the furniture stands. Null until the house has been
+	 * read by a version that reads it.
+	 */
+	private HouseLayout layout;
+
+	/**
 	 * Returns false if the house was never scanned, or was scanned by a version that detected less.
 	 */
 	boolean isFullyScanned()

@@ -59,6 +59,36 @@ final class HousePath
 	}
 
 	/**
+	 * Puts a wall back that removing something else on the same edge took away, on both sides of it.
+	 *
+	 * @param original the flags before anything was removed. Nothing is added that was not in them
+	 * @param orientation as in WallObject: 1 west, 2 north, 4 east, 8 south
+	 */
+	static void keepWall(int[][] flags, int[][] original, int x, int y, int orientation)
+	{
+		if ((orientation & 1) != 0)
+		{
+			keep(flags, original, x, y, BLOCK_MOVEMENT_WEST);
+			keep(flags, original, x - 1, y, BLOCK_MOVEMENT_EAST);
+		}
+		if ((orientation & 2) != 0)
+		{
+			keep(flags, original, x, y, BLOCK_MOVEMENT_NORTH);
+			keep(flags, original, x, y + 1, BLOCK_MOVEMENT_SOUTH);
+		}
+		if ((orientation & 4) != 0)
+		{
+			keep(flags, original, x, y, BLOCK_MOVEMENT_EAST);
+			keep(flags, original, x + 1, y, BLOCK_MOVEMENT_WEST);
+		}
+		if ((orientation & 8) != 0)
+		{
+			keep(flags, original, x, y, BLOCK_MOVEMENT_SOUTH);
+			keep(flags, original, x, y - 1, BLOCK_MOVEMENT_NORTH);
+		}
+	}
+
+	/**
 	 * Returns the tiles to walk to stand on or next to the target, without the start tile, or null if there is no way.
 	 */
 	static List<Point> find(int[][] flags, Point start, Rectangle target)
@@ -129,6 +159,33 @@ final class HousePath
 		return distances;
 	}
 
+	/** Returns whether a player can stand on the tile. */
+	static boolean isOpen(int[][] flags, int x, int y)
+	{
+		return inside(flags, x, y) && (flags[x][y] & BLOCKED) == 0;
+	}
+
+	/**
+	 * Returns the steps that can be taken from the tile, or 0 if nobody can stand on it. The bits, from the lowest, are
+	 * west, east, south, north, south-west, south-east, north-west and north-east.
+	 */
+	static int steps(int[][] flags, int x, int y)
+	{
+		if (!isOpen(flags, x, y))
+		{
+			return 0;
+		}
+		int steps = 0;
+		for (int i = 0; i < STEPS.length; i++)
+		{
+			if (inside(flags, x + STEPS[i][0], y + STEPS[i][1]) && canStep(flags, x, y, STEPS[i][0], STEPS[i][1]))
+			{
+				steps |= 1 << i;
+			}
+		}
+		return steps;
+	}
+
 	/** Returns the distance to stand on or next to the target, or -1 if there is no way. */
 	static int distance(int[][] flags, int[][] distances, Rectangle target)
 	{
@@ -147,7 +204,8 @@ final class HousePath
 		return nearest;
 	}
 
-	private static boolean reaches(int[][] flags, Point tile, Rectangle target)
+	/** Returns whether the target can be used from the tile: it covers the tile, or lies beside it with no wall between. */
+	static boolean reaches(int[][] flags, Point tile, Rectangle target)
 	{
 		if (target.contains(tile))
 		{
@@ -182,6 +240,14 @@ final class HousePath
 		if (inside(flags, x, y))
 		{
 			flags[x][y] &= ~flag;
+		}
+	}
+
+	private static void keep(int[][] flags, int[][] original, int x, int y, int flag)
+	{
+		if (inside(flags, x, y))
+		{
+			flags[x][y] |= original[x][y] & flag;
 		}
 	}
 

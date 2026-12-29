@@ -2,6 +2,7 @@ package com.pohapi;
 
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
@@ -19,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.CollisionData;
+import net.runelite.api.CollisionDataFlag;
 import net.runelite.api.Constants;
 import net.runelite.api.GameObject;
 import net.runelite.api.NPC;
@@ -43,6 +45,8 @@ class HouseGuide
 	private static final int DEFAULT_SHOW_TICKS = seconds(120);
 	private static final int MAX_SECONDS = 3600;
 	private static final int NEVER = -1;
+	/** In the table of the squares of a scene, one that the game did not load. */
+	private static final int NOT_LOADED = -1;
 
 	private final Client client;
 	private final EventBus eventBus;
@@ -53,7 +57,11 @@ class HouseGuide
 
 	private final Set<TileObject> targets = new HashSet<>();
 	private final Set<WallObject> walls = new HashSet<>();
+	/** The objects that lead to another floor. Not targets, which end up in the saved distances. */
+	private final Set<TileObject> connectors = new HashSet<>();
 	private final Set<NPC> dummies = new HashSet<>();
+	/** The dummies with something attached, as pieces of the layout. They stay here when their NPC is out of view. */
+	private final Set<HouseLayout.Placed> attachedDummies = new HashSet<>();
 
 	/** The exit portal where the player arrived, or null. */
 	private TileObject arrivalPortal;
@@ -259,6 +267,44 @@ class HouseGuide
 		return measured;
 	}
 
+	/**
+	 * Returns the layout of the house in the scene, or null if it cannot tell: there is no exit portal among the
+	 * targets, or there are no collision maps. Unlike the distances, it does not depend on where the player is or
+	 * arrived, so that a house has the same layout at every visit.
+	 */
+	HouseLayout layout()
+	{
+		WorldView worldView = client.getTopLevelWorldView();
+		CollisionData[] maps = worldView.getCollisionMaps();
+		// Tiles are counted from the exit portal furthest south, and of those the one furthest west
+		TileObject exit = targets.stream()
+			.filter(object -> HouseScanner.isExitPortal(object.getId()))
+			.min(Comparator.<TileObject>comparingInt(portal -> area(portal).y).thenComparingInt(portal -> area(portal).x))
+			.orElse(null);
+		if (exit == null || maps == null || maps[exit.getPlane()] == null)
+		{
+			return null;
+		}
+		int[][][] flags = new int[maps.length][][];
+		for (int plane = 0; plane < maps.length; plane++)
+		{
+			flags[plane] = collisionWithoutDoors(worldView, plane);
+		}
+		List<HouseLayout.Placed> pieces = targets.stream()
+			.flatMap(object -> HouseTargets.names(object.getId()).stream()
+				.map(name -> new HouseLayout.Placed(name, object.getId(), object.getPlane(), area(object), 0)))
+			.collect(Collectors.toList());
+		// One that was attached during this visit still has its object among the targets
+		attachedDummies.stream()
+			.filter(dummy -> targets.stream().noneMatch(object -> HouseFurniture.isDummyObject(object.getId())
+				&& object.getPlane() == dummy.getPlane() && area(object).equals(dummy.getArea())))
+			.forEach(pieces::add);
+		List<HouseLayout.Placed> ends = connectors.stream()
+			.map(object -> new HouseLayout.Placed(null, object.getId(), object.getPlane(), area(object), rotation(object)))
+			.collect(Collectors.toList());
+		return HouseLayout.build(flags, exit.getPlane(), area(exit), pieces, ends);
+	}
+
 	private static String text(Object value)
 	{
 		return value instanceof String ? (String) value : null;
@@ -283,6 +329,8 @@ class HouseGuide
 		hide();
 		targets.clear();
 		walls.clear();
+		connectors.clear();
+		attachedDummies.clear();
 		dummies.clear();
 		arrivalPortal = null;
 		// The next house may be another one. Last, because the other plugin may react with a new request
@@ -297,7 +345,24 @@ class HouseGuide
 		if (HouseFurniture.fromDummyNpcId(npc.getId()) != null)
 		{
 			dummies.add(npc);
+			rememberAttached(npc);
 		}
+	}
+
+	/** An attached dummy goes into the layout like the object it replaces, which is what has an ID. */
+	private void rememberAttached(NPC npc)
+	{
+		HouseFurniture dummy = HouseFurniture.fromDummyNpcId(npc.getId());
+		LocalPoint tile = npc.getLocalLocation();
+		int plane = npc.getWorldLocation().getPlane();
+		Rectangle area = new Rectangle(tile.getSceneX(), tile.getSceneY(), 1, 1);
+		forgetAttached(plane, area);
+		attachedDummies.add(new HouseLayout.Placed(dummy.name(), dummy.getObjectIds()[0], plane, area, 0));
+	}
+
+	private void forgetAttached(int plane, Rectangle area)
+	{
+		attachedDummies.removeIf(dummy -> dummy.getPlane() == plane && dummy.getArea().equals(area));
 	}
 
 	void npcRemoved(NPC npc)
@@ -326,10 +391,15 @@ class HouseGuide
 				// Replaces the one kept while it was attached
 				targets.removeIf(other -> HouseFurniture.isDummyObject(other.getId())
 					&& other.getLocalLocation().equals(object.getLocalLocation()));
+				forgetAttached(object.getPlane(), area(object));
 			}
 			if (HouseTargets.isTarget(object.getId()))
 			{
 				targets.add(object);
+			}
+			if (HouseConnector.fromObjectId(object.getId()) != null)
+			{
+				connectors.add(object);
 			}
 		}
 	}
@@ -345,6 +415,7 @@ class HouseGuide
 		{
 			walls.remove(object);
 		}
+		connectors.remove(object);
 		if (object == arrivalPortal)
 		{
 			arrivalPortal = null;
@@ -504,15 +575,45 @@ class HouseGuide
 		{
 			return null;
 		}
-		int[][] flags = Arrays.stream(maps[plane].getFlags()).map(int[]::clone).toArray(int[][]::new);
+		int[][] original = maps[plane].getFlags();
+		int[][] flags = Arrays.stream(original).map(int[]::clone).toArray(int[][]::new);
+		// The game loads no ground outside the plot of the house, but the flags there do not block walking
+		int[][] plot = worldView.getInstanceTemplateChunks()[plane];
+		for (int x = 0; x < flags.length; x++)
+		{
+			for (int y = 0; y < flags[x].length; y++)
+			{
+				if (plot[x / Constants.CHUNK_SIZE][y / Constants.CHUNK_SIZE] == NOT_LOADED)
+				{
+					flags[x][y] |= CollisionDataFlag.BLOCK_MOVEMENT_FULL;
+				}
+			}
+		}
+		List<WallObject> others = new ArrayList<>();
 		for (WallObject wall : walls)
 		{
-			if (wall.getPlane() == plane
-				&& Arrays.asList(client.getObjectDefinition(wall.getId()).getActions()).contains("Open"))
+			if (wall.getPlane() != plane)
+			{
+				continue;
+			}
+			List<String> actions = Arrays.asList(client.getObjectDefinition(wall.getId()).getActions());
+			// An open door is in the way where it stands in most house styles, so it is taken out like a closed one
+			if (actions.contains("Open") || actions.contains("Close"))
 			{
 				LocalPoint tile = wall.getLocalLocation();
 				HousePath.removeWall(flags, tile.getSceneX(), tile.getSceneY(), wall.getOrientationA());
 			}
+			else
+			{
+				others.add(wall);
+			}
+		}
+		// A wall on the same edge as a door has the same flags, which were just removed with the door
+		for (WallObject wall : others)
+		{
+			LocalPoint tile = wall.getLocalLocation();
+			HousePath.keepWall(flags, original, tile.getSceneX(), tile.getSceneY(),
+				wall.getOrientationA() | wall.getOrientationB());
 		}
 		return flags;
 	}
@@ -535,6 +636,12 @@ class HouseGuide
 		}
 		LocalPoint tile = object.getLocalLocation();
 		return new Rectangle(tile.getSceneX(), tile.getSceneY(), 1, 1);
+	}
+
+	/** Quarter turns clockwise, or 0 for an object that is not a game object. */
+	private static int rotation(TileObject object)
+	{
+		return object instanceof GameObject ? ((GameObject) object).getConfig() >>> 6 & 3 : 0;
 	}
 
 	private void hide()
