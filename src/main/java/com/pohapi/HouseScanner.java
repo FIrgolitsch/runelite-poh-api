@@ -31,6 +31,8 @@ class HouseScanner
 
 	private final Map<Integer, Integer> objects = new HashMap<>();
 	private int keyChangedTick = NEVER;
+	/** The last house key that was not 0. Kept by reset, or the same key sent again would count as a change. */
+	private int lastKey;
 	private int lastChangeTick;
 	private boolean ownHouse;
 	private boolean pending;
@@ -48,9 +50,23 @@ class HouseScanner
 		pending = false;
 	}
 
-	void houseKeyChanged(int tick)
+	/** The key that was there when the plugin was turned on. It proves nothing about the house the player is in. */
+	void houseKeyHeld(int key)
 	{
-		keyChangedTick = tick;
+		if (key != 0)
+		{
+			lastKey = key;
+		}
+	}
+
+	/** After a lost connection the game clears the key and sends the same one again. That is not a change. */
+	void houseKeyChanged(int key, int tick)
+	{
+		if (key != 0 && key != lastKey)
+		{
+			lastKey = key;
+			keyChangedTick = tick;
+		}
 	}
 
 	void sceneLoading(int tick)

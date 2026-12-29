@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -15,12 +16,14 @@ import org.junit.Test;
 public class HouseScannerTest
 {
 	private final HouseScanner scanner = new HouseScanner();
+	/** The game sends another one each time that the player's own house loads. */
+	private int key = 16032640;
 
 	private void load(int tick, boolean own, int... objects)
 	{
 		if (own)
 		{
-			scanner.houseKeyChanged(tick);
+			scanner.houseKeyChanged(++key, tick);
 		}
 		scanner.sceneLoading(tick);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, tick);
@@ -85,9 +88,53 @@ public class HouseScannerTest
 	@Test
 	public void ignoresKeyFromAnEarlierTick()
 	{
-		scanner.houseKeyChanged(5);
+		scanner.houseKeyChanged(++key, 5);
 		load(10, false, ObjectID.POH_PORTAL_TEAK_FALADOR);
 		assertNull(scanner.poll(20));
+	}
+
+	/** After a lost connection the game clears the key and sends it again, before the next tick. */
+	private void reconnect(int tick)
+	{
+		scanner.houseKeyChanged(0, tick);
+		scanner.houseKeyChanged(key, tick);
+	}
+
+	@Test
+	public void ignoresOtherHouseReloadedAsTheConnectionReturns()
+	{
+		load(10, true);
+		load(20, false, ObjectID.POH_PORTAL_TEAK_FALADOR);
+		reconnect(30);
+		load(30, false, ObjectID.POH_PORTAL_TEAK_FALADOR);
+		assertFalse(scanner.isOwnHouse());
+		assertNull(scanner.poll(40));
+
+		load(50, true, ObjectID.POH_PORTAL_TEAK_LUMBRIDGE);
+		assertEquals(Collections.singletonList("LUMBRIDGE"), scan(52, "teleports", "portals"));
+	}
+
+	@Test
+	public void remembersTheKeyWhenTurnedOffAndOn()
+	{
+		load(10, true);
+		load(20, false, ObjectID.POH_PORTAL_TEAK_FALADOR);
+		scanner.reset();
+		reconnect(30);
+		load(30, false, ObjectID.POH_PORTAL_TEAK_FALADOR);
+		assertFalse(scanner.isOwnHouse());
+		assertNull(scanner.poll(40));
+	}
+
+	@Test
+	public void knowsTheKeyFromBeforeItWasTurnedOn()
+	{
+		scanner.houseKeyHeld(key);
+		load(20, false, ObjectID.POH_PORTAL_TEAK_FALADOR);
+		reconnect(30);
+		load(30, false, ObjectID.POH_PORTAL_TEAK_FALADOR);
+		assertFalse(scanner.isOwnHouse());
+		assertNull(scanner.poll(40));
 	}
 
 	@Test
@@ -129,7 +176,7 @@ public class HouseScannerTest
 	@Test
 	public void ignoresOwnKeyWithoutHouse()
 	{
-		scanner.houseKeyChanged(10);
+		scanner.houseKeyChanged(++key, 10);
 		scanner.sceneLoading(10);
 		scanner.objectAdded(ObjectID.POH_PORTAL_TEAK_WEISS, 10);
 		assertNull(scanner.poll(20));
@@ -236,7 +283,7 @@ public class HouseScannerTest
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL_WILDERNESS, 1);
 		assertTrue(scanner.isInOtherHouse());
 
-		scanner.houseKeyChanged(5);
+		scanner.houseKeyChanged(++key, 5);
 		scanner.sceneLoading(5);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL_WILDERNESS, 5);
 		assertNotNull(scanner.poll(9));
