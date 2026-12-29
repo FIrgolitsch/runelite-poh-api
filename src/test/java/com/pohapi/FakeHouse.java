@@ -1,14 +1,10 @@
 package com.pohapi;
 
-import java.lang.reflect.Array;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
-import net.runelite.api.Client;
 import net.runelite.api.CollisionData;
 import net.runelite.api.CollisionDataFlag;
 import net.runelite.api.DecorativeObject;
@@ -25,13 +21,30 @@ import net.runelite.api.WallObject;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 /**
  * The scene of one house as the game client has it: which squares are loaded, what is in the way on each floor, and
- * the walls, doors and objects. Coordinates are scene tiles. Everything it is not told answers null, 0 or false.
+ * the walls, doors and objects. Coordinates are scene tiles. Everything it is not told answers null, 0, false or an
+ * empty collection.
  */
 final class FakeHouse
 {
+	/** A set holds the first few of these in the order of their numbers, so that a test can decide on that order. */
+	abstract static class NumberedObject implements GameObject
+	{
+		private int number;
+
+		/** Final, because a mock would otherwise answer with a hash code of its own. */
+		@Override
+		public final int hashCode()
+		{
+			return number;
+		}
+	}
+
 	/** Tiles along each side of a scene. */
 	static final int SIZE = 104;
 	/** The game loads a house in squares of this many tiles. */
@@ -70,37 +83,11 @@ final class FakeHouse
 	private int playerY;
 	private int drawnX;
 	private int drawnY;
-	/** How many objects have been made for this scene. */
+	/** How many game objects have been made for this scene. */
 	private int made;
 
-	private final CollisionData[] collisionMaps = Arrays.stream(flags)
-		.map(floor -> fake(CollisionData.class, Map.of("getFlags", arguments -> floor)))
-		.toArray(CollisionData[]::new);
-
-	private final WorldView worldView = fake(WorldView.class, Map.of(
-		"isTopLevel", arguments -> true,
-		"isInstance", arguments -> instance,
-		"getBaseX", arguments -> base.getX(),
-		"getBaseY", arguments -> base.getY(),
-		"getSizeX", arguments -> SIZE,
-		"getSizeY", arguments -> SIZE,
-		"getPlane", arguments -> playerFloor,
-		"getCollisionMaps", arguments -> collisionMaps,
-		"getInstanceTemplateChunks", arguments -> squares));
-
-	private final Player localPlayer = fake(Player.class, Map.of(
-		"getWorldLocation", arguments -> new WorldPoint(base.getX() + playerX, base.getY() + playerY, playerFloor),
-		"getLocalLocation", arguments -> LocalPoint.fromScene(drawnX, drawnY, worldView)));
-
-	final Client client = fake(Client.class, Map.of(
-		"isClientThread", arguments -> true,
-		"getGameState", arguments -> state,
-		"getTickCount", arguments -> tick,
-		"getTopLevelWorldView", arguments -> worldView,
-		"getLocalPlayer", arguments -> localPlayer,
-		"getVarbitValue", arguments -> varbits.getOrDefault((Integer) arguments[0], 0),
-		"getVarpValue", arguments -> varps.getOrDefault((Integer) arguments[0], 0),
-		"getObjectDefinition", arguments -> definition((Integer) arguments[0])));
+	final WorldView worldView = fake(WorldView.class);
+	final Player localPlayer = fake(Player.class);
 
 	FakeHouse()
 	{
@@ -111,6 +98,20 @@ final class FakeHouse
 				Arrays.fill(column, NOT_LOADED);
 			}
 		}
+		CollisionData[] collisionMaps = Arrays.stream(flags).map(FakeHouse::collisionMap).toArray(CollisionData[]::new);
+		when(worldView.isTopLevel()).thenReturn(true);
+		when(worldView.isInstance()).thenAnswer(call -> instance);
+		when(worldView.getBaseX()).thenAnswer(call -> base.getX());
+		when(worldView.getBaseY()).thenAnswer(call -> base.getY());
+		when(worldView.getSizeX()).thenReturn(SIZE);
+		when(worldView.getSizeY()).thenReturn(SIZE);
+		when(worldView.getPlane()).thenAnswer(call -> playerFloor);
+		when(worldView.getCollisionMaps()).thenReturn(collisionMaps);
+		when(worldView.getInstanceTemplateChunks()).thenReturn(squares);
+
+		when(localPlayer.getWorldLocation())
+			.thenAnswer(call -> new WorldPoint(base.getX() + playerX, base.getY() + playerY, playerFloor));
+		when(localPlayer.getLocalLocation()).thenAnswer(call -> LocalPoint.fromScene(drawnX, drawnY, worldView));
 	}
 
 	/** Loads squares with open ground, counted in squares from the south-west corner. All others are not loaded. */
@@ -154,29 +155,33 @@ final class FakeHouse
 				flag(floor, i, j, CollisionDataFlag.BLOCK_MOVEMENT_OBJECT);
 			}
 		}
-		Map<String, Function<Object[], Object>> answers = placed(id, floor, x, y);
+		NumberedObject object = fake(NumberedObject.class);
+		object.number = ++made;
+		place(object, id, floor, x, y);
 		// The client gives the middle of the object
-		answers.put("getLocalLocation", arguments -> LocalPoint.fromScene(x, y, worldView)
-			.plus((width - 1) * Perspective.LOCAL_HALF_TILE_SIZE, (height - 1) * Perspective.LOCAL_HALF_TILE_SIZE));
-		answers.put("getSceneMinLocation", arguments -> new Point(x, y));
-		answers.put("getSceneMaxLocation", arguments -> new Point(x + width - 1, y + height - 1));
-		answers.put("getConfig", arguments -> rotation << 6);
-		return add(fake(GameObject.class, answers));
+		LocalPoint middle = LocalPoint.fromScene(x, y, worldView)
+			.plus((width - 1) * Perspective.LOCAL_HALF_TILE_SIZE, (height - 1) * Perspective.LOCAL_HALF_TILE_SIZE);
+		when(object.getLocalLocation()).thenReturn(middle);
+		when(object.getSceneMinLocation()).thenReturn(new Point(x, y));
+		when(object.getSceneMaxLocation()).thenReturn(new Point(x + width - 1, y + height - 1));
+		when(object.getConfig()).thenReturn(rotation << 6);
+		return object;
 	}
 
 	/** Hangs on a wall, such as a mounted amulet of glory. It is not in the way. */
 	DecorativeObject decoration(int id, int floor, int x, int y)
 	{
-		return add(fake(DecorativeObject.class, placed(id, floor, x, y)));
+		return place(fake(DecorativeObject.class), id, floor, x, y);
 	}
 
 	/** An NPC on one tile, such as a combat dummy with something attached. It sets no collision flags. */
 	NPC npc(int npcId, int floor, int x, int y)
 	{
-		NPC npc = fake(NPC.class, Map.of(
-			"getId", arguments -> npcId,
-			"getWorldLocation", arguments -> new WorldPoint(base.getX() + x, base.getY() + y, floor),
-			"getLocalLocation", arguments -> LocalPoint.fromScene(x, y, worldView)));
+		LocalPoint middle = LocalPoint.fromScene(x, y, worldView);
+		NPC npc = fake(NPC.class);
+		when(npc.getId()).thenReturn(npcId);
+		when(npc.getWorldLocation()).thenAnswer(call -> new WorldPoint(base.getX() + x, base.getY() + y, floor));
+		when(npc.getLocalLocation()).thenReturn(middle);
 		npcs.add(npc);
 		return npc;
 	}
@@ -184,7 +189,7 @@ final class FakeHouse
 	/** Lies on the ground, such as a trapdoor. It is not in the way. */
 	GroundObject onGround(int id, int floor, int x, int y)
 	{
-		return add(fake(GroundObject.class, placed(id, floor, x, y)));
+		return place(fake(GroundObject.class), id, floor, x, y);
 	}
 
 	/** A wall that is not a door, in the way on both sides of it. */
@@ -215,9 +220,9 @@ final class FakeHouse
 		{
 			block(floor, x, y, side);
 		}
-		Map<String, Function<Object[], Object>> answers = placed(id, floor, x, y);
-		answers.put("getOrientationA", arguments -> side);
-		return add(fake(WallObject.class, answers));
+		WallObject wall = place(fake(WallObject.class), id, floor, x, y);
+		when(wall.getOrientationA()).thenReturn(side);
+		return wall;
 	}
 
 	/** A wall along two sides of a tile, which is one object with an orientation for each. */
@@ -225,10 +230,10 @@ final class FakeHouse
 	{
 		block(floor, x, y, side);
 		block(floor, x, y, secondSide);
-		Map<String, Function<Object[], Object>> answers = placed(WALL, floor, x, y);
-		answers.put("getOrientationA", arguments -> side);
-		answers.put("getOrientationB", arguments -> secondSide);
-		return add(fake(WallObject.class, answers));
+		WallObject wall = place(fake(WallObject.class), WALL, floor, x, y);
+		when(wall.getOrientationA()).thenReturn(side);
+		when(wall.getOrientationB()).thenReturn(secondSide);
+		return wall;
 	}
 
 	/** Blocks the way over one side of a tile, from both of its sides. */
@@ -241,23 +246,16 @@ final class FakeHouse
 		flag(floor, x + dx, y + dy, movementFlag(opposite));
 	}
 
-	private <T extends TileObject> T add(T object)
+	/** Puts an object on a single tile of the scene. */
+	private <T extends TileObject> T place(T object, int id, int floor, int x, int y)
 	{
+		LocalPoint middle = LocalPoint.fromScene(x, y, worldView);
+		when(object.getId()).thenReturn(id);
+		when(object.getPlane()).thenReturn(floor);
+		when(object.getWorldView()).thenReturn(worldView);
+		when(object.getLocalLocation()).thenReturn(middle);
 		objects.add(object);
 		return object;
-	}
-
-	/** What every object answers, for one that is on a single tile. */
-	private Map<String, Function<Object[], Object>> placed(int id, int floor, int x, int y)
-	{
-		// The hash code, so that a test decides in which order a set holds the first few objects of a scene
-		int number = ++made;
-		return new HashMap<>(Map.of(
-			"hashCode", arguments -> number,
-			"getId", arguments -> id,
-			"getPlane", arguments -> floor,
-			"getWorldView", arguments -> worldView,
-			"getLocalLocation", arguments -> LocalPoint.fromScene(x, y, worldView)));
 	}
 
 	private static int movementFlag(int side)
@@ -268,44 +266,26 @@ final class FakeHouse
 			: CollisionDataFlag.BLOCK_MOVEMENT_SOUTH;
 	}
 
-	private static ObjectComposition definition(int id)
+	private static CollisionData collisionMap(int[][] floor)
+	{
+		CollisionData map = fake(CollisionData.class);
+		when(map.getFlags()).thenReturn(floor);
+		return map;
+	}
+
+	/** Doors are the only objects with something to do. */
+	static ObjectComposition definition(int id)
 	{
 		String[] actions = new String[5];
 		actions[0] = id == CLOSED_DOOR ? "Open" : id == OPEN_DOOR ? "Close" : null;
-		return fake(ObjectComposition.class, Map.of("getActions", arguments -> actions));
+		ObjectComposition definition = fake(ObjectComposition.class);
+		when(definition.getActions()).thenReturn(actions);
+		return definition;
 	}
 
-	/**
-	 * Objects compare by identity, as real ones do.
-	 *
-	 * @param answers by method name, from the arguments
-	 */
-	@SuppressWarnings("unchecked")
-	static <T> T fake(Class<T> type, Map<String, Function<Object[], Object>> answers)
+	/** Compares by identity, as the client's own objects do. Does not keep its calls, which can be very many. */
+	static <T> T fake(Class<T> type)
 	{
-		return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, arguments) ->
-		{
-			Function<Object[], Object> answer = answers.get(method.getName());
-			if (answer != null)
-			{
-				return answer.apply(arguments);
-			}
-			switch (method.getName())
-			{
-				case "equals":
-					return proxy == arguments[0];
-				case "hashCode":
-					return System.identityHashCode(proxy);
-				case "toString":
-					return "Fake " + type.getSimpleName();
-				default:
-					return emptyValue(method.getReturnType());
-			}
-		});
-	}
-
-	private static Object emptyValue(Class<?> type)
-	{
-		return type.isPrimitive() && type != void.class ? Array.get(Array.newInstance(type, 1), 0) : null;
+		return mock(type, withSettings().stubOnly());
 	}
 }

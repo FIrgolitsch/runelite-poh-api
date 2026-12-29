@@ -5,9 +5,6 @@ import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Provides;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -39,8 +36,10 @@ import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.config.ChatColorConfig;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.events.PluginMessage;
-import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayManager;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.when;
 
 /**
  * Runs the real plugin, turned on, and sends it the events of the game in the order in which the client does.
@@ -89,19 +88,25 @@ final class HouseVisit
 	private FakeHouse house = new FakeHouse();
 
 	/** Answers for the house the player is in now. */
-	private final Client client = (Client) Proxy.newProxyInstance(Client.class.getClassLoader(),
-		new Class<?>[]{Client.class}, (proxy, method, arguments) ->
-		{
-			if ("addChatMessage".equals(method.getName()))
-			{
-				chat.add((String) arguments[2]);
-				return null;
-			}
-			return method.invoke(house.client, arguments);
-		});
+	private final Client client = FakeHouse.fake(Client.class);
 
 	HouseVisit()
 	{
+		when(client.isClientThread()).thenReturn(true);
+		when(client.getGameState()).thenAnswer(call -> house.state);
+		when(client.getTickCount()).thenAnswer(call -> house.tick);
+		when(client.getTopLevelWorldView()).thenAnswer(call -> house.worldView);
+		when(client.getLocalPlayer()).thenAnswer(call -> house.localPlayer);
+		when(client.getVarbitValue(anyInt()))
+			.thenAnswer(call -> house.varbits.getOrDefault(call.<Integer>getArgument(0), 0));
+		when(client.getVarpValue(anyInt()))
+			.thenAnswer(call -> house.varps.getOrDefault(call.<Integer>getArgument(0), 0));
+		when(client.getObjectDefinition(anyInt())).thenAnswer(call -> FakeHouse.definition(call.getArgument(0)));
+		when(client.addChatMessage(any(), any(), any(), any())).thenAnswer(call ->
+		{
+			chat.add(call.getArgument(2));
+			return null;
+		});
 		injector = Guice.createInjector(new AbstractModule()
 		{
 			@Override
@@ -111,33 +116,14 @@ final class HouseVisit
 				bind(EventBus.class).toInstance(eventBus);
 				bind(HouseStore.class).toInstance(store);
 				bind(PohApiConfig.class).toInstance(new PohApiConfig() {});
-				bind(ChatColorConfig.class).toInstance(FakeHouse.fake(ChatColorConfig.class, Collections.emptyMap()));
+				bind(ChatColorConfig.class).toInstance(FakeHouse.fake(ChatColorConfig.class));
+				bind(OverlayManager.class).toInstance(FakeHouse.fake(OverlayManager.class));
 			}
 
 			@Provides
 			HouseGuideOverlay guideOverlay(HouseGuide guide, PohApiConfig config)
 			{
 				return new HouseGuideOverlay(client, guide, config, null, null);
-			}
-
-			/** Seems to have every overlay already, because it needs the player's settings to add one. */
-			@Provides
-			OverlayManager overlayManager() throws ReflectiveOperationException
-			{
-				Constructor<?> constructor = OverlayManager.class.getDeclaredConstructors()[0];
-				constructor.setAccessible(true);
-				Object manager = constructor.newInstance(new Object[constructor.getParameterCount()]);
-				Field overlays = OverlayManager.class.getDeclaredField("overlays");
-				overlays.setAccessible(true);
-				overlays.set(manager, new ArrayList<Overlay>()
-				{
-					@Override
-					public boolean contains(Object overlay)
-					{
-						return true;
-					}
-				});
-				return (OverlayManager) manager;
 			}
 		});
 		plugin = injector.getInstance(PohApiPlugin.class);
