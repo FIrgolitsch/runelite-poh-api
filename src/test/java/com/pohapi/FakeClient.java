@@ -1,7 +1,9 @@
 package com.pohapi;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.runelite.api.Client;
 import net.runelite.api.CollisionData;
@@ -44,6 +46,8 @@ final class FakeClient
 	/** Null while the nexus menu is closed. */
 	private Widget[] nexusRows;
 
+	/** Everything handed out. Mockito does not, so one made for a single answer could be gone while it gives it. */
+	private final List<Object> fakes = new ArrayList<>();
 	private final WorldView worldView = fake(WorldView.class);
 	final Client client = fake(Client.class);
 
@@ -104,7 +108,7 @@ final class FakeClient
 
 	void openNexus(String... rows)
 	{
-		nexusRows = Arrays.stream(rows).map(FakeClient::row).toArray(Widget[]::new);
+		nexusRows = Arrays.stream(rows).map(this::row).toArray(Widget[]::new);
 	}
 
 	void closeNexus()
@@ -112,7 +116,7 @@ final class FakeClient
 		nexusRows = null;
 	}
 
-	private static Widget row(String text)
+	private Widget row(String text)
 	{
 		Widget row = fake(Widget.class);
 		when(row.getText()).thenReturn(text);
@@ -130,7 +134,7 @@ final class FakeClient
 		return list;
 	}
 
-	private static StructComposition nexusDestination(int value)
+	private StructComposition nexusDestination(int value)
 	{
 		StructComposition destination = fake(StructComposition.class);
 		when(destination.getStringValue(anyInt())).thenReturn(NEXUS_NAMES.getOrDefault(value, "Destination " + value));
@@ -138,8 +142,10 @@ final class FakeClient
 	}
 
 	/** Compares by identity, as the client's own objects do. Does not keep its calls, which can be very many. */
-	private static <T> T fake(Class<T> type)
+	private <T> T fake(Class<T> type)
 	{
-		return mock(type, withSettings().stubOnly());
+		T fake = mock(type, withSettings().stubOnly());
+		fakes.add(fake);
+		return fake;
 	}
 }
