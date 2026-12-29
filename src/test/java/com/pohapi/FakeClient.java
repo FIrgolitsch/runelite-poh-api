@@ -1,11 +1,8 @@
 package com.pohapi;
 
-import java.lang.reflect.Array;
-import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Function;
 import net.runelite.api.Client;
 import net.runelite.api.CollisionData;
 import net.runelite.api.EnumComposition;
@@ -19,9 +16,13 @@ import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 /**
- * The parts of the game client that the plugin uses. Everything else answers null, 0 or false.
+ * The parts of the game client that the plugin uses. Everything else answers null, 0, false or an empty collection.
  */
 final class FakeClient
 {
@@ -43,33 +44,38 @@ final class FakeClient
 	/** Null while the nexus menu is closed. */
 	private Widget[] nexusRows;
 
-	private final CollisionData openFloor = fake(CollisionData.class,
-		Map.of("getFlags", arguments -> new int[SCENE_SIZE][SCENE_SIZE]));
-
-	private final WorldView worldView = fake(WorldView.class, Map.of(
-		"isTopLevel", arguments -> true,
-		"isInstance", arguments -> instance,
-		"getBaseX", arguments -> base.getX(),
-		"getBaseY", arguments -> base.getY(),
-		"getSizeX", arguments -> SCENE_SIZE,
-		"getSizeY", arguments -> SCENE_SIZE,
-		"getCollisionMaps", arguments -> new CollisionData[]{openFloor}));
-
-	private final Player localPlayer = fake(Player.class, Map.of("getWorldLocation", arguments -> player));
-
-	final Client client = fake(Client.class, Map.of(
-		"isClientThread", arguments -> true,
-		"getGameState", arguments -> state,
-		"getTickCount", arguments -> tick,
-		"getTopLevelWorldView", arguments -> worldView,
-		"getLocalPlayer", arguments -> localPlayer,
-		"getVarbitValue", arguments -> varbits.getOrDefault((Integer) arguments[0], 0),
-		"getWidget", arguments -> widget((Integer) arguments[0]),
-		"getEnum", arguments -> fake(EnumComposition.class, Map.of("getIntValue", key -> key[0])),
-		"getStructComposition", arguments -> nexusDestination((Integer) arguments[0])));
+	private final WorldView worldView = fake(WorldView.class);
+	final Client client = fake(Client.class);
 
 	FakeClient()
 	{
+		CollisionData openFloor = fake(CollisionData.class);
+		when(openFloor.getFlags()).thenAnswer(call -> new int[SCENE_SIZE][SCENE_SIZE]);
+
+		when(worldView.isTopLevel()).thenReturn(true);
+		when(worldView.isInstance()).thenAnswer(call -> instance);
+		when(worldView.getBaseX()).thenAnswer(call -> base.getX());
+		when(worldView.getBaseY()).thenAnswer(call -> base.getY());
+		when(worldView.getSizeX()).thenReturn(SCENE_SIZE);
+		when(worldView.getSizeY()).thenReturn(SCENE_SIZE);
+		when(worldView.getCollisionMaps()).thenReturn(new CollisionData[]{openFloor});
+
+		Player localPlayer = fake(Player.class);
+		when(localPlayer.getWorldLocation()).thenAnswer(call -> player);
+
+		EnumComposition sameValue = fake(EnumComposition.class);
+		when(sameValue.getIntValue(anyInt())).thenAnswer(call -> call.getArgument(0));
+
+		when(client.isClientThread()).thenReturn(true);
+		when(client.getGameState()).thenAnswer(call -> state);
+		when(client.getTickCount()).thenAnswer(call -> tick);
+		when(client.getTopLevelWorldView()).thenReturn(worldView);
+		when(client.getLocalPlayer()).thenReturn(localPlayer);
+		when(client.getVarbitValue(anyInt())).thenAnswer(call -> varbits.getOrDefault(call.<Integer>getArgument(0), 0));
+		when(client.getWidget(anyInt())).thenAnswer(call -> widget(call.getArgument(0)));
+		when(client.getEnum(anyInt())).thenReturn(sameValue);
+		when(client.getStructComposition(anyInt())).thenAnswer(call -> nexusDestination(call.getArgument(0)));
+
 		moveTo(3200, false);
 	}
 
@@ -84,22 +90,21 @@ final class FakeClient
 	/** An object of one tile in the current scene. */
 	GameObject object(int id, int sceneX, int sceneY)
 	{
-		WorldPoint location = base.dx(sceneX).dy(sceneY);
+		LocalPoint middle = LocalPoint.fromScene(sceneX, sceneY, worldView);
 		Point tile = new Point(sceneX, sceneY);
-		return fake(GameObject.class, Map.of(
-			"getId", arguments -> id,
-			"getWorldView", arguments -> worldView,
-			"getWorldLocation", arguments -> location,
-			"getLocalLocation", arguments -> LocalPoint.fromScene(sceneX, sceneY, worldView),
-			"getSceneMinLocation", arguments -> tile,
-			"getSceneMaxLocation", arguments -> tile));
+		GameObject object = fake(GameObject.class);
+		when(object.getId()).thenReturn(id);
+		when(object.getWorldView()).thenReturn(worldView);
+		when(object.getWorldLocation()).thenReturn(base.dx(sceneX).dy(sceneY));
+		when(object.getLocalLocation()).thenReturn(middle);
+		when(object.getSceneMinLocation()).thenReturn(tile);
+		when(object.getSceneMaxLocation()).thenReturn(tile);
+		return object;
 	}
 
 	void openNexus(String... rows)
 	{
-		nexusRows = Arrays.stream(rows)
-			.map(row -> fake(Widget.class, Map.of("getText", arguments -> row)))
-			.toArray(Widget[]::new);
+		nexusRows = Arrays.stream(rows).map(FakeClient::row).toArray(Widget[]::new);
 	}
 
 	void closeNexus()
@@ -107,40 +112,34 @@ final class FakeClient
 		nexusRows = null;
 	}
 
+	private static Widget row(String text)
+	{
+		Widget row = fake(Widget.class);
+		when(row.getText()).thenReturn(text);
+		return row;
+	}
+
 	private Widget widget(int componentId)
 	{
-		return nexusRows == null || componentId != InterfaceID.TelenexusTeleport.TEXT1 ? null
-			: fake(Widget.class, Map.of("getDynamicChildren", arguments -> nexusRows));
+		if (nexusRows == null || componentId != InterfaceID.TelenexusTeleport.TEXT1)
+		{
+			return null;
+		}
+		Widget list = fake(Widget.class);
+		when(list.getDynamicChildren()).thenReturn(nexusRows);
+		return list;
 	}
 
 	private static StructComposition nexusDestination(int value)
 	{
-		return fake(StructComposition.class,
-			Map.of("getStringValue", arguments -> NEXUS_NAMES.getOrDefault(value, "Destination " + value)));
+		StructComposition destination = fake(StructComposition.class);
+		when(destination.getStringValue(anyInt())).thenReturn(NEXUS_NAMES.getOrDefault(value, "Destination " + value));
+		return destination;
 	}
 
-	/** @param answers by method name, from the arguments */
-	@SuppressWarnings("unchecked")
-	static <T> T fake(Class<T> type, Map<String, Function<Object[], Object>> answers)
+	/** Compares by identity, as the client's own objects do. Does not keep its calls, which can be very many. */
+	private static <T> T fake(Class<T> type)
 	{
-		return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, arguments) ->
-		{
-			switch (method.getName())
-			{
-				case "equals":
-					return proxy == arguments[0];
-				case "hashCode":
-					return System.identityHashCode(proxy);
-				case "toString":
-					return "Fake " + type.getSimpleName();
-			}
-			Function<Object[], Object> answer = answers.get(method.getName());
-			return answer == null ? emptyValue(method.getReturnType()) : answer.apply(arguments);
-		});
-	}
-
-	private static Object emptyValue(Class<?> type)
-	{
-		return type.isPrimitive() && type != void.class ? Array.get(Array.newInstance(type, 1), 0) : null;
+		return mock(type, withSettings().stubOnly());
 	}
 }

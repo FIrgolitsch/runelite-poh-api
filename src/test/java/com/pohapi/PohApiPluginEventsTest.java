@@ -3,8 +3,6 @@ package com.pohapi;
 import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import com.google.inject.Provides;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -22,12 +20,12 @@ import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.config.ChatColorConfig;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.events.PluginMessage;
-import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayManager;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import org.junit.Before;
 import org.junit.Test;
+import static org.mockito.Mockito.mock;
 
 /**
  * Sends the plugin the events of the game, in the order in which the client does.
@@ -64,33 +62,14 @@ public class PohApiPluginEventsTest
 				bind(EventBus.class).toInstance(eventBus);
 				bind(HouseStore.class).toInstance(store);
 				bind(PohApiConfig.class).toInstance(new PohApiConfig() {});
-				bind(ChatColorConfig.class).toInstance(FakeClient.fake(ChatColorConfig.class, Collections.emptyMap()));
+				bind(ChatColorConfig.class).toInstance(mock(ChatColorConfig.class));
+				bind(OverlayManager.class).toInstance(mock(OverlayManager.class));
 			}
 
 			@Provides
 			HouseGuideOverlay guideOverlay(HouseGuide guide, PohApiConfig config)
 			{
 				return new HouseGuideOverlay(game.client, guide, config, null, null);
-			}
-
-			/** Seems to have every overlay already, because it needs the player's settings to add one. */
-			@Provides
-			OverlayManager overlayManager() throws ReflectiveOperationException
-			{
-				Constructor<?> constructor = OverlayManager.class.getDeclaredConstructors()[0];
-				constructor.setAccessible(true);
-				Object manager = constructor.newInstance(new Object[constructor.getParameterCount()]);
-				Field overlays = OverlayManager.class.getDeclaredField("overlays");
-				overlays.setAccessible(true);
-				overlays.set(manager, new ArrayList<Overlay>()
-				{
-					@Override
-					public boolean contains(Object overlay)
-					{
-						return true;
-					}
-				});
-				return (OverlayManager) manager;
 			}
 		}).getInstance(PohApiPlugin.class);
 		eventBus.register(PluginMessage.class, sent::add, 0);
