@@ -59,6 +59,11 @@ final class FakeHouse
 	static final int OPEN_DOOR = 900002;
 	static final int WALL = 900003;
 
+	/** Kept here. Mockito does not, so one made for a single answer could be gone while it gives it. */
+	private static final ObjectComposition CLOSED_DOOR_DEFINITION = withAction("Open");
+	private static final ObjectComposition OPEN_DOOR_DEFINITION = withAction("Close");
+	private static final ObjectComposition OTHER_DEFINITION = withAction(null);
+
 	private static final int FLOORS = 4;
 	private static final int NOT_LOADED = -1;
 
@@ -276,8 +281,12 @@ final class FakeHouse
 	/** Doors are the only objects with something to do. */
 	static ObjectComposition definition(int id)
 	{
-		String[] actions = new String[5];
-		actions[0] = id == CLOSED_DOOR ? "Open" : id == OPEN_DOOR ? "Close" : null;
+		return id == CLOSED_DOOR ? CLOSED_DOOR_DEFINITION : id == OPEN_DOOR ? OPEN_DOOR_DEFINITION : OTHER_DEFINITION;
+	}
+
+	private static ObjectComposition withAction(String action)
+	{
+		String[] actions = {action, null, null, null, null};
 		ObjectComposition definition = fake(ObjectComposition.class);
 		when(definition.getActions()).thenReturn(actions);
 		return definition;
