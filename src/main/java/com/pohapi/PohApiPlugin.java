@@ -337,7 +337,7 @@ public class PohApiPlugin extends Plugin
 		Map<String, Map<String, Object>> visited = scanner.pollVisited(client.getTickCount());
 		if (visited != null)
 		{
-			send(currentHouse.visited(visited));
+			send(currentHouse.visited(visited, guide.layout()));
 		}
 
 		if (checkNexus)

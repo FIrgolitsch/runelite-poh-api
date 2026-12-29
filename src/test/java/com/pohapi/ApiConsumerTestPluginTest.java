@@ -78,7 +78,7 @@ public class ApiConsumerTestPluginTest
 	private static List<String> lines(String name, String state, Map<String, Map<String, Object>> categories,
 		String town)
 	{
-		return ApiConsumerTestPlugin.houseLines(HouseMessages.currentHouse(name, state, categories, town, null));
+		return ApiConsumerTestPlugin.houseLines(HouseMessages.currentHouse(name, state, categories, town, null, null));
 	}
 
 	/** The teleports of a visited house. The destinations are null while its nexus menu has not been opened. */

@@ -1,5 +1,6 @@
 package com.pohapi;
 
+import java.awt.Rectangle;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
@@ -30,7 +31,7 @@ public class CurrentHouseTest
 
 	private PluginMessage scan(int tick)
 	{
-		return house.visited(scanner.pollVisited(tick));
+		return house.visited(scanner.pollVisited(tick), null);
 	}
 
 	private static Map<?, ?> visitedHouse(PluginMessage message)
@@ -176,6 +177,20 @@ public class CurrentHouseTest
 		house.nexusListed(Collections.singletonList("BARROWS"));
 		house.lost();
 		assertEquals(false, category(scan(22), "teleports").get("portalNexusDestinationsKnown"));
+	}
+
+	@Test
+	public void keepsTheLayoutWhenTheNexusMenuIsRead()
+	{
+		enter(10, ObjectID.POH_NEXUS_PORTAL_2);
+		// Of a house with no floor, which is enough to tell it apart from none
+		HouseLayout layout = HouseLayout.build(new int[1][][], 0, new Rectangle(1, 1, 2, 2), Collections.emptyList(),
+			Collections.emptyList());
+		PluginMessage scanned = house.visited(scanner.pollVisited(12), layout);
+		PluginMessage update = house.nexusListed(Collections.singletonList("BARROWS"));
+
+		assertTrue(visitedHouse(update).containsKey("houseLayout"));
+		assertEquals(visitedHouse(scanned).get("houseLayout"), visitedHouse(update).get("houseLayout"));
 	}
 
 	@Test

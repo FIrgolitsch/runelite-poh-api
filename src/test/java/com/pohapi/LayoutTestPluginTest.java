@@ -2,12 +2,14 @@ package com.pohapi;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import net.runelite.api.GameState;
 import net.runelite.api.events.CommandExecuted;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.events.PluginMessage;
 import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
@@ -20,6 +22,9 @@ public class LayoutTestPluginTest
 	private static final String GLORY_7 = "AMULET_OF_GLORY: 7 tiles by the layout, POH API says 7 tiles";
 	/** Made up: a chair or another thing POH API does not know. */
 	private static final int CHAIR = 900004;
+	/** Of {@link #otherHouse()}: 16 by 16 tiles less the portal and the chair. */
+	private static final String OTHER_LAYOUT =
+		"POH layout of this house: floors 0 (248 tiles); 0 connections; 2 pieces";
 
 	private final HouseVisit visit = new HouseVisit();
 
@@ -65,6 +70,29 @@ public class LayoutTestPluginTest
 	{
 		visit.leave();
 		visit.tick(11);
+	}
+
+	/**
+	 * Someone else's house: two by two squares, the exit portal at 44,45, a mounted glory at 50,44 and a chair of two by
+	 * two tiles at 44,49. The player is at 44,47.
+	 */
+	private static FakeHouse otherHouse()
+	{
+		FakeHouse house = new FakeHouse();
+		house.rooms(0, 5, 5, 2, 2);
+		house.object(ObjectID.POH_EXIT_PORTAL, 0, 44, 45, 2, 2, 0);
+		house.standAt(0, 44, 47);
+		house.object(CHAIR, 0, 44, 49, 2, 2, 0);
+		house.decoration(ObjectID.POH_TROPHY_AMULETOFGLORY_4, 0, 50, 44);
+		return house;
+	}
+
+	/** Goes from a town into someone else's house, and stays as long as in {@link #visit}. */
+	private void visitOther(FakeHouse house)
+	{
+		goToTown();
+		visit.enter(house);
+		visit.tick(12);
 	}
 
 	private void pohwalk(String name)
@@ -344,5 +372,100 @@ public class LayoutTestPluginTest
 		assertChat(
 			"POH layout 1: floors 0 (247 tiles), 1 (60 tiles); 1 connections; 2 pieces",
 			"AMULET_OF_GLORY: no way by the layout, POH API says no-path");
+	}
+
+	@Test
+	public void saysWhatAVisitedHouseHoldsOnce()
+	{
+		visit(house());
+		visitOther(otherHouse());
+		// As when the nexus menu is read: another update with the same layout
+		List<PluginMessage> updates = visit.sent("current-house-updated");
+		visit.eventBus.post(updates.get(updates.size() - 1));
+		visit.tick(20);
+
+		assertChat(FIRST_LAYOUT, OTHER_LAYOUT);
+	}
+
+	@Test
+	public void saysAVisitedHouseAgainWhenItsLayoutChanges()
+	{
+		FakeHouse other = otherHouse();
+		visitOther(other);
+		visit.spawn(other.object(CHAIR, 0, 50, 50, 1, 1, 0));
+		visit.settle();
+
+		// The first line is from logging in in a town, where no layout of the own house is saved
+		assertChat("POH layout: none yet", OTHER_LAYOUT,
+			"POH layout of this house: floors 0 (247 tiles); 0 connections; 2 pieces");
+	}
+
+	@Test
+	public void measuresWalksThereAgainstTheVisitedLayout()
+	{
+		FakeHouse own = house();
+		own.object(ObjectID.POH_PORTAL_TEAK_WEISS, 0, 41, 54, 1, 1, 0);
+		visit(own);
+		visitOther(otherHouse());
+		pohwalk("amulet_of_glory");
+		pohwalk("WEISS");
+
+		assertChat(
+			"POH layout 1: floors 0 (247 tiles), 1 (60 tiles); 1 connections; 3 pieces",
+			OTHER_LAYOUT,
+			// Two steps east past the portal and three more to the tile west of the glory
+			"AMULET_OF_GLORY: 5 tiles by the layout, POH API says 5 tiles",
+			"WEISS: not there by the layout, POH API says not-built");
+	}
+
+	@Test
+	public void countsWalksThereAgainstTheVisitedLayout()
+	{
+		visit(house());
+		FakeHouse other = otherHouse();
+		other.standAt(0, 44, 48);
+		visitOther(other);
+		// Around the chair, which the own house does not have
+		walk(other, 0, new int[]{43, 48}, new int[]{43, 49}, new int[]{43, 50}, new int[]{43, 51}, new int[]{44, 51});
+		visit.tick(2);
+
+		assertChat(FIRST_LAYOUT, OTHER_LAYOUT, "Walked 5 tiles on floor 0, the layout says 5");
+	}
+
+	@Test
+	public void takesTheStairsOfTheVisitedHouse()
+	{
+		visit(otherHouse());
+		FakeHouse other = house();
+		visitOther(other);
+		walk(other, 1, new int[]{44, 53});
+
+		assertChat(
+			"POH layout 1: floors 0 (248 tiles); 0 connections; 2 pieces",
+			"POH layout of this house: floors 0 (248 tiles), 1 (60 tiles); 1 connections; 2 pieces",
+			"Went up to floor 1: landed on a tile the layout gives for it: yes");
+	}
+
+	@Test
+	public void keepsItsOwnLayoutAndNumberAfterAVisit()
+	{
+		visit(house());
+		visitOther(otherHouse());
+		goToTown();
+		pohwalk("AMULET_OF_GLORY");
+		FakeHouse own = house();
+		visit(own);
+		pohwalk("AMULET_OF_GLORY");
+		// Through where the chair stood in the other house
+		walk(own, 0, new int[]{44, 48}, new int[]{44, 49});
+		visit.tick(2);
+
+		assertChat(
+			FIRST_LAYOUT,
+			OTHER_LAYOUT,
+			GLORY_7,
+			"POH layout: unchanged, still number 1",
+			GLORY_7,
+			"Walked 2 tiles on floor 0, the layout says 2");
 	}
 }

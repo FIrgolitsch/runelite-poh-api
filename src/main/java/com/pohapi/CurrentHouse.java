@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javax.inject.Singleton;
+import lombok.ToString;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.events.PluginMessage;
@@ -38,11 +39,14 @@ class CurrentHouse
 		private Map<String, Map<String, Object>> categories;
 		/** The town of that house, or null if not known. */
 		private HouseLocation town;
+		/** Of that house. Null unless in another house, or if it could not be read. */
+		@ToString.Exclude // Long, so left out of the log line
+		private HouseLayout layout;
 	}
 
 	private static final String DESTINATIONS_KNOWN_KEY = "portalNexusDestinationsKnown";
 
-	private volatile Snapshot current = new Snapshot(State.UNKNOWN, null, null);
+	private volatile Snapshot current = new Snapshot(State.UNKNOWN, null, null, null);
 	/** The town the player entered this scene from, or null. */
 	private HouseLocation entrance;
 	/** The destinations read from the nexus menu during this visit, or null. */
@@ -57,7 +61,7 @@ class CurrentHouse
 	{
 		entrance = townLeft;
 		listed = null;
-		return replace(new Snapshot(State.NONE, null, null));
+		return replace(new Snapshot(State.NONE, null, null, null));
 	}
 
 	/** It can no longer tell whose house this is, or the plugin stops following the player. */
@@ -65,16 +69,20 @@ class CurrentHouse
 	{
 		entrance = null;
 		listed = null;
-		return replace(new Snapshot(State.UNKNOWN, null, null));
+		return replace(new Snapshot(State.UNKNOWN, null, null, null));
 	}
 
 	PluginMessage own()
 	{
-		return replace(new Snapshot(State.OWN, null, null));
+		return replace(new Snapshot(State.OWN, null, null, null));
 	}
 
-	/** What the scanner found in another house. */
-	PluginMessage visited(Map<String, Map<String, Object>> scanned)
+	/**
+	 * What the scanner found in another house.
+	 *
+	 * @param layout of that house, or null if it could not be read
+	 */
+	PluginMessage visited(Map<String, Map<String, Object>> scanned, HouseLayout layout)
 	{
 		Map<String, Object> teleports = scanned.get(HouseCategory.TELEPORTS.getKey());
 		boolean noNexus = "NONE".equals(teleports.get(HouseFurniture.Type.PORTAL_NEXUS.getKey()));
@@ -86,7 +94,7 @@ class CurrentHouse
 			teleports.put(PortalNexus.DESTINATIONS_KEY, destinations);
 		}
 		teleports.put(DESTINATIONS_KNOWN_KEY, known);
-		return replace(new Snapshot(State.OTHER, scanned, entrance));
+		return replace(new Snapshot(State.OTHER, scanned, entrance, layout));
 	}
 
 	/** The destinations listed in the nexus menu of another house. */
@@ -108,7 +116,7 @@ class CurrentHouse
 		teleports.put(DESTINATIONS_KNOWN_KEY, true);
 		Map<String, Map<String, Object>> categories = new LinkedHashMap<>(snapshot.getCategories());
 		categories.put(HouseCategory.TELEPORTS.getKey(), teleports);
-		return replace(new Snapshot(State.OTHER, categories, snapshot.getTown()));
+		return replace(new Snapshot(State.OTHER, categories, snapshot.getTown(), snapshot.getLayout()));
 	}
 
 	/** Of the nexus in another house: empty if there is none, and null if not known. */
@@ -133,11 +141,14 @@ class CurrentHouse
 
 	private PluginMessage replace(Snapshot next)
 	{
-		if (next.equals(current))
+		boolean changed = !next.equals(current);
+		// Also kept when equal, without an update: an equal layout can hold newer object IDs, and a reply gives those of
+		// the last read
+		current = next;
+		if (!changed)
 		{
 			return null;
 		}
-		current = next;
 		log.debug("Current house: {}", next);
 		return message("current-house-updated", next, null);
 	}
@@ -145,6 +156,6 @@ class CurrentHouse
 	private static PluginMessage message(String name, Snapshot snapshot, Object requestId)
 	{
 		return HouseMessages.currentHouse(name, snapshot.getState().name(), snapshot.getCategories(),
-			snapshot.getTown() == null ? null : snapshot.getTown().name(), requestId);
+			snapshot.getTown() == null ? null : snapshot.getTown().name(), snapshot.getLayout(), requestId);
 	}
 }

@@ -89,7 +89,7 @@ public class HouseGuideTest
 		Map<String, Map<String, Object>> visited = scanner.pollVisited(game.tick);
 		if (visited != null)
 		{
-			currentHouse.visited(visited);
+			currentHouse.visited(visited, null);
 		}
 		guide.tick();
 	}
