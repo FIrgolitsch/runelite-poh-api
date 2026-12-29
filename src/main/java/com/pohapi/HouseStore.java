@@ -55,6 +55,11 @@ class HouseStore
 		{
 			house.setPortalDistances(new LinkedHashMap<>());
 		}
+		// A layout with a part missing would make replies fail. The next visit reads a whole one
+		if (house.getLayout() != null && !house.getLayout().isComplete())
+		{
+			house.setLayout(null);
+		}
 		return house;
 	}
 }
