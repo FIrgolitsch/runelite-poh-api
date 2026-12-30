@@ -226,7 +226,7 @@ public class HouseGuideTest
 	}
 
 	@Test
-	public void requestsActAsIfNotInAHouseAfterReloadingThePlayersOwn()
+	public void requestsGoOnAfterReloadingThePlayersOwn()
 	{
 		enter(OWN, ObjectID.POH_PORTAL_TEAK_WEISS);
 		settle();
@@ -239,12 +239,13 @@ public class HouseGuideTest
 		add(ObjectID.POH_EXIT_PORTAL, FakeClient.ARRIVAL);
 		add(ObjectID.POH_PORTAL_TEAK_WEISS, FakeClient.ARRIVAL + 5);
 		settle();
-		assertEquals(Arrays.asList("shown", "cleared"), statuses);
+		assertEquals(Collections.singletonList("shown"), statuses);
+		assertEquals(ObjectID.POH_PORTAL_TEAK_WEISS, guide.getArrowObject().getId());
 
 		ask("mark", "WEISS", false);
 		ask("mark", "WEISS", true);
 		settle();
-		assertEquals(Arrays.asList("shown", "cleared", "waiting", "cleared", "waiting"), statuses);
+		assertEquals(Arrays.asList("shown", "cleared", "shown", "cleared", "waiting"), statuses);
 		assertEquals("unknown", distanceInVisited("WEISS"));
 	}
 

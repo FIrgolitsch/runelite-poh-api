@@ -486,7 +486,7 @@ class HouseGuide
 	/** True if the player is in the house the request is about. */
 	private boolean isThere(boolean visited)
 	{
-		return visited ? scanner.isInOtherHouse() : scanner.isOwnHouse();
+		return visited ? scanner.isInOtherHouse() : scanner.isOwnHouse() || scanner.isOwnHouseReloaded();
 	}
 
 	private boolean isRuledOut()
