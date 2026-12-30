@@ -112,6 +112,8 @@ The other four take:
 - `destination` (optional): the teleport to use there. See [Teleport destinations](#teleport-destinations).
 - `timeoutSeconds` (optional): how long to show it, up to 3600. The default is 120.
 - `requestId` (optional): echoed back in every status.
+- `key` (optional): the key to show in the text above the target instead of the one POH API works out, for players who
+  changed it. Send `""` to show none. Targets without a menu key ignore it.
 - `visited` (optional): `true` to ask about someone else's house instead of the player's own.
 
 You can ask before the player is home: it is then shown when they arrive, if that is within 5 minutes.
@@ -119,7 +121,7 @@ It also disappears when the player leaves the house or logs out, or when the sce
 at a time, so a new request replaces the previous one, even from another plugin.
 
 With `visited`, the request is only about a [visited house](#visited-houses): it waits until the player is in one, and
-is never shown in their own. Nexus labels leave out the key.
+is never shown in their own. Nexus labels leave out the key, unless you send one.
 
 The reply is `guide-status`, with `target`, `destination` if you sent one, and `status`. It is sent again when the status changes:
 
