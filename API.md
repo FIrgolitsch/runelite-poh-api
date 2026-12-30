@@ -80,8 +80,9 @@ more is known about a visited house or it changes, and when POH API is turned of
   below. So if that sign is ever missed, `OTHER` can be the player's own house.
 - It is `UNKNOWN` when POH API was just turned on, or when the scene was reloaded around the player in their own house.
   Some plugins do that when their settings change. It lasts until the player goes somewhere or logs in. After such a
-  reload of their own house, arrows, outlines, paths and distances still work there. When POH API was just turned on they
-  work as if the player is not in a house. `UNKNOWN` is also sent when POH API is turned off.
+  reload of their own house, arrows, outlines, paths and distances still work there. Someone else's house that loads
+  straight after theirs on the same instance, without a new house key, looks like such a reload. When POH API was just
+  turned on they work as if the player is not in a house. `UNKNOWN` is also sent when POH API is turned off.
 - After such a reload in a visited house, it is `NONE` and then `OTHER` again. Its town and nexus destinations are
   forgotten.
 - [Arrows, outlines, paths](#arrows-outlines-and-paths) and [distances](#distance) are about the player's own house,
